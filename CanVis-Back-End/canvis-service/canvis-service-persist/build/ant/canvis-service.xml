@@ -61,6 +61,7 @@
          onerror="abort">
       <transaction src="${tables.dir}/canvis_dbc_import.sql"/>
       <transaction src="${tables.dir}/canvis_dbc_rule.sql"/>
+      <transaction src="${tables.dir}/canvis_extra_formula.sql"/>
     </sql>
   </target>
 
