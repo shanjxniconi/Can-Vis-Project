@@ -1,0 +1,89 @@
+# CanVis application stack. Run from the repository root:
+#
+#   # one-time: build the jars (also used for every DB reset/upgrade)
+#   mvn -o clean install -DskipTests
+#   mvn clean install -P reset_canvis_db -pl canvis-service/canvis-service-persist
+#
+#   # everything behind the nginx gateway on :6080
+#   docker compose up --build canvis
+#
+#   # or just core + registry, on :8080
+#   docker compose up canvis-core-service
+#
+# Database: MySQL is NOT containerised. Like GStar, the schema lives in a MySQL
+# instance on the host (or any external server you point CANVIS_DB_URL at).
+# All DDL goes through the Maven profile above; there is no schema-init container.
+#
+# Base images come from the same internal images GStar uses (framework/jdk,
+# utilities/nginx) so a build never reaches Docker Hub. Override with
+# CANVIS_BASE_IMAGE / CANVIS_NGINX_IMAGE when building elsewhere.
+#
+# `canvis-service/docker-compose.yml` includes this file, so the same services
+# can be built and started from the canvis-service directory as well.
+
+name: canvis
+
+services:
+  canvis-registry-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        BASE_IMAGE: ${CANVIS_BASE_IMAGE:-framework/jdk:17.0}
+        JAR_FILE: canvis-shared/canvis-shared-registry/canvis-registry-server/target/canvis-registry-server.jar
+    ports:
+      - "5757:5757"
+      - "18082:8080"
+
+  canvis-monitor-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        BASE_IMAGE: ${CANVIS_BASE_IMAGE:-framework/jdk:17.0}
+        JAR_FILE: canvis-shared/canvis-shared-registry/canvis-registry-monitor/target/canvis-registry-monitor.jar
+    environment:
+      CANVIS_RS_MODE: simple
+      CANVIS_REG_SERVER: canvis-registry-service:5757
+    ports:
+      - "18083:8081"
+    depends_on:
+      canvis-registry-service:
+        condition: service_started
+
+  canvis-core-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        BASE_IMAGE: ${CANVIS_BASE_IMAGE:-framework/jdk:17.0}
+        JAR_FILE: canvis-service/canvis-service-core/target/canvis-service-core.jar
+    environment:
+      # Host MySQL by default; override for a remote/CI database.
+      CANVIS_DB_URL: ${CANVIS_DB_URL:-jdbc:mysql://host.docker.internal:3306/canvis?useSSL=false&serverTimezone=UTC&characterEncoding=utf8}
+      CANVIS_DB_USER: ${CANVIS_DB_USER:-canvis}
+      CANVIS_DB_PASSWORD: ${CANVIS_DB_PASSWORD:-canvis}
+      CANVIS_RS_MODE: simple
+      CANVIS_REG_SERVER: canvis-registry-service:5757
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:8080"
+    depends_on:
+      canvis-registry-service:
+        condition: service_started
+
+  # Edge gateway: the single entry point, mirroring GStar's `esona` service.
+  # Routes /core, /reg and /registry to the services by context-path.
+  canvis:
+    build:
+      context: .
+      dockerfile: deploy/nginx/Dockerfile
+      args:
+        BASE_IMAGE: ${CANVIS_NGINX_IMAGE:-utilities/nginx:1.14}
+    ports:
+      - "6080:6080"
+    depends_on:
+      - canvis-core-service
+      - canvis-monitor-service
+      - canvis-registry-service

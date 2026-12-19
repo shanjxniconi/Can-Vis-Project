@@ -1,0 +1,33 @@
+<configuration>
+
+    <property name="LOG_HOME" value="/var/log/app"/>
+
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_HOME}/esona-shared-registry.app.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- rollover daily -->
+            <fileNamePattern>${LOG_HOME}/archived/%d{yyyyMMdd,aux}/esona-shared-registry.app.%d{yyyyMMdd, UTC}.%i.gz</fileNamePattern>
+            <!-- each file should be at most 1GB, no archive removal, no total size cap -->
+            <maxFileSize>1GB</maxFileSize>
+            <maxHistory>0</maxHistory>
+            <totalSizeCap>0</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%date{ISO8601, UTC, en-US} [%thread] %-5level R:[%X{RequestId}] C:[%X{Caller}] T:[%X{JwtId}] P:[%X{RemoteIp}] [%logger{5}.%method] - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <layout class="ch.qos.logback.classic.PatternLayout">
+            <pattern>%date{ISO8601, UTC, en-US} [%thread] %-5level R:[%X{RequestId}] C:[%X{Caller}] T:[%X{JwtId}] P:[%X{RemoteIp}] [%logger{5}.%method] - %msg%n</pattern>
+        </layout>
+    </appender>
+
+    <logger name="com.esona" level="info" />
+
+    <root level="info">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>

@@ -1,0 +1,149 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: canvis-config
+  namespace: canvis
+data:
+  # MySQL is external to the cluster; point this at the managed/host instance.
+  CANVIS_DB_URL: jdbc:mysql://canvis-db:3306/canvis?useSSL=false&serverTimezone=UTC&characterEncoding=utf8
+  CANVIS_RS_MODE: simple
+  CANVIS_REG_SERVER: canvis-registry-service:5757
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canvis-registry-service
+  namespace: canvis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: canvis-registry-service
+  template:
+    metadata:
+      labels:
+        app: canvis-registry-service
+    spec:
+      containers:
+        - name: registry
+          image: canvis/canvis-registry-service:1.0-SNAPSHOT
+          ports:
+            - containerPort: 5757
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /reg/health-check
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: canvis-registry-service
+  namespace: canvis
+spec:
+  selector:
+    app: canvis-registry-service
+  ports:
+    - name: registry
+      port: 5757
+      targetPort: 5757
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canvis-monitor-service
+  namespace: canvis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: canvis-monitor-service
+  template:
+    metadata:
+      labels:
+        app: canvis-monitor-service
+    spec:
+      containers:
+        - name: monitor
+          image: canvis/canvis-monitor-service:1.0-SNAPSHOT
+          envFrom:
+            - configMapRef:
+                name: canvis-config
+          ports:
+            - containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /reg/health-check
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: canvis-monitor-service
+  namespace: canvis
+spec:
+  selector:
+    app: canvis-monitor-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canvis-core-service
+  namespace: canvis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: canvis-core-service
+  template:
+    metadata:
+      labels:
+        app: canvis-core-service
+    spec:
+      containers:
+        - name: core
+          image: canvis/canvis-core-service:1.0-SNAPSHOT
+          envFrom:
+            - configMapRef:
+                name: canvis-config
+          env:
+            - name: CANVIS_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: canvis-db
+                  key: username
+            - name: CANVIS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: canvis-db
+                  key: password
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /core/health-check
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: canvis-core-service
+  namespace: canvis
+spec:
+  selector:
+    app: canvis-core-service
+  ports:
+    - port: 8080
+      targetPort: 8080

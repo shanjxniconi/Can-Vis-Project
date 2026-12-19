@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="canvis-service-schema">
+
+  <target name="canvis-reset-database">
+    <echo message="[canvis] dropping database ${canvis.db.schema}"/>
+    <sql driver="${db.driver}"
+         url="${canvis.db.admin.url}"
+         userid="${canvis.db.user}"
+         password="${canvis.db.password}"
+         classpath="${db.classpath}"
+         print="true"
+         delimiter=";"
+         delimitertype="normal"
+         autocommit="true"
+         onerror="abort">
+      <transaction>
+        DROP DATABASE IF EXISTS ${canvis.db.schema}
+      </transaction>
+    </sql>
+
+    <echo message="[canvis] creating database ${canvis.db.schema}"/>
+    <sql driver="${db.driver}"
+         url="${canvis.db.admin.url}"
+         userid="${canvis.db.user}"
+         password="${canvis.db.password}"
+         classpath="${db.classpath}"
+         print="true"
+         delimiter=";"
+         delimitertype="normal"
+         autocommit="true"
+         onerror="abort">
+      <transaction>
+        CREATE DATABASE ${canvis.db.schema} CHARACTER SET 'utf8' COLLATE 'utf8_bin'
+      </transaction>
+    </sql>
+  </target>
+
+  <target name="canvis-create-schema-version">
+    <echo message="[canvis] installing stored routines from ${library.persist.dir}"/>
+    <ant antfile="${library.persist.dir}/build/ant/build.xml"
+         target="install-canvis-routines"
+         dir="${library.persist.dir}"
+         inheritAll="true">
+      <property name="canvis.db.url" value="${canvis.db.url}"/>
+      <property name="canvis.db.schema" value="${canvis.db.schema}"/>
+      <property name="canvis.db.user" value="${canvis.db.user}"/>
+      <property name="canvis.db.password" value="${canvis.db.password}"/>
+    </ant>
+
+    <echo message="[canvis] applying table definitions"/>
+    <sql driver="${db.driver}"
+         url="${canvis.db.url}"
+         userid="${canvis.db.user}"
+         password="${canvis.db.password}"
+         classpath="${db.classpath}"
+         print="true"
+         delimiter=";"
+         delimitertype="normal"
+         keepformat="yes"
+         autocommit="true"
+         onerror="abort">
+      <transaction src="${tables.dir}/canvis_dbc_import.sql"/>
+      <transaction src="${tables.dir}/canvis_dbc_rule.sql"/>
+    </sql>
+  </target>
+
+</project>

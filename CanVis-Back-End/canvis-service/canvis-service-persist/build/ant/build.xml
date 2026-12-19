@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="canvis-service-persist" default="default">
+
+  <property name="resources.dir" value="${basedir}/src/main/resources"/>
+  <property name="library.persist.dir" value="${basedir}/../../canvis-library/canvis-library-persist"/>
+  <property name="tables.dir" value="${resources.dir}/mysql/canvis-tables"/>
+  <property name="db.classpath" value="${basedir}/lib/mysql-connector-java-8.0.15.jar"/>
+  <property name="db.driver" value="com.mysql.cj.jdbc.Driver"/>
+  <property name="log.dir" value="${basedir}/log"/>
+  <property name="canvis.db.admin.url" value="jdbc:mysql://localhost:3306/?useSSL=false&amp;serverTimezone=UTC"/>
+
+  <tstamp>
+    <format property="TSTAMP" pattern="yyyyMMddHHmmss"/>
+  </tstamp>
+  <mkdir dir="${log.dir}"/>
+
+  <record name="${log.dir}/canvis-db-schema.log" append="true"/>
+
+  <import file="${basedir}/build/ant/canvis-service.xml"/>
+
+  <target name="reset-schema-all" description="drop/create database, install routines and create tables">
+    <echo message="[canvis] RESET schema ${canvis.db.schema} at ${TSTAMP}"/>
+    <antcall target="canvis-reset-database"/>
+    <antcall target="canvis-create-schema-version"/>
+  </target>
+
+  <target name="init-schema-all" depends="reset-schema-all" description="alias of reset-schema-all"/>
+
+  <target name="upgrade-schema-all" description="apply pending table/column versions">
+    <echo message="[canvis] UPGRADE schema ${canvis.db.schema} at ${TSTAMP}"/>
+    <antcall target="canvis-create-schema-version"/>
+  </target>
+
+  <target name="default" depends="upgrade-schema-all"/>
+
+</project>

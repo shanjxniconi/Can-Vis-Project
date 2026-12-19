@@ -1,0 +1,43 @@
+DROP PROCEDURE IF EXISTS DROP_INDEX
+/
+CREATE PROCEDURE DROP_INDEX(
+		IN P_TABLE_NAME VARCHAR(50),
+        IN P_NAME     VARCHAR(200),
+        IN P_VERSION INT
+        )
+
+BEGIN
+	IF ( CHECK_SCHEMA_VERSION ( UPPER(P_NAME), P_VERSION) = FALSE) THEN
+	
+		SET @V_INDEX_NAME = REPLACE(UPPER(P_NAME),'.','_');
+        SET @V_STMT = CONCAT('DROP INDEX ', UPPER(@V_INDEX_NAME), ' ON ', UPPER(P_TABLE_NAME));
+
+         IF((
+         SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS
+         WHERE UPPER(INDEX_NAME) = @V_INDEX_NAME
+         AND UPPER(TABLE_NAME) = UPPER(P_TABLE_NAME)
+         AND TABLE_SCHEMA = DATABASE()) > 0) THEN
+
+    		SET @V_STMT = CONCAT('DROP INDEX ', UPPER(@V_INDEX_NAME), ' ON ', UPPER(P_TABLE_NAME));
+            PREPARE DROP_INDEX_STMT FROM @V_STMT;
+            EXECUTE DROP_INDEX_STMT;
+            DROP PREPARE DROP_INDEX_STMT ;
+
+            CALL INSERT_SCHEMA_VERSION(
+                UPPER(P_NAME),
+                P_VERSION,
+                'SCHEMA',
+                UPPER(P_TABLE_NAME),
+                UPPER(@V_STMT));
+         ELSE
+            CALL INSERT_SCHEMA_VERSION(
+                UPPER(P_NAME),
+                P_VERSION,
+                'SCHEMA',
+                UPPER(P_TABLE_NAME),
+                CONCAT('INDEX NOT FOUND: ', @V_INDEX_NAME));
+
+         END IF;
+	END IF;
+END;
+/

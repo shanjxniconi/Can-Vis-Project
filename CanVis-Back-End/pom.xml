@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.canvis</groupId>
+  <artifactId>canvis-workspace</artifactId>
+  <version>1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>CanVis :: workspace</name>
+
+  <!--
+    Build order matters:
+      1. canvis-root-pom        - dependency / plugin management only
+      2. canvis-library         - utility + spring shared code
+      3. canvis-shared          - registry server + monitor
+      4. canvis-service         - core service
+      5. canvis-service-persist - SQL + stored routines (child of canvis-service)
+      6. canvis-db              - schema orchestration (delegates to persist)
+  -->
+  <modules>
+    <module>canvis-root-pom</module>
+    <module>canvis-library</module>
+    <module>canvis-shared</module>
+    <module>canvis-service</module>
+    <module>canvis-db</module>
+  </modules>
+
+</project>

@@ -1,0 +1,14 @@
+name: canvis
+# Service-scoped entry point for the core service.
+#
+# From /CanVisProject/CanVis-Back-End/canvis-service:
+#
+#   docker compose build canvis-core-service
+#   docker compose up canvis-core-service        # + MySQL and registry
+#
+# This file includes the repository-root stack, so service definitions and build
+# contexts stay in one place. Starting `canvis-core-service` also starts the
+# services it declares as dependencies; the gateway (`canvis`) is not started.
+
+include:
+  - path: ../docker-compose.yml

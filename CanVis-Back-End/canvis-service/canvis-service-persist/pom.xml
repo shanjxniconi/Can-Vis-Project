@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.canvis</groupId>
+    <artifactId>canvis-service-pom</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <relativePath>../canvis-service-pom/pom.xml</relativePath>
+  </parent>
+
+  <artifactId>canvis-service-persist</artifactId>
+  <packaging>pom</packaging>
+  <name>CanVis :: service :: persist</name>
+
+  <properties>
+    <deploy.target>default</deploy.target>
+    <!-- Normal builds never touch the database; enable a profile to run DDL. -->
+    <skip.upgrade.db>true</skip.upgrade.db>
+    <canvis.db.url>jdbc:mysql://localhost:3306/canvis?useSSL=false&amp;serverTimezone=UTC&amp;characterEncoding=utf8</canvis.db.url>
+    <canvis.db.admin.url>jdbc:mysql://localhost:3306/?useSSL=false&amp;serverTimezone=UTC</canvis.db.admin.url>
+    <canvis.db.schema>canvis</canvis.db.schema>
+    <canvis.db.user>canvis</canvis.db.user>
+    <canvis.db.password>canvis</canvis.db.password>
+  </properties>
+
+  <profiles>
+    <profile>
+      <id>reset_canvis_db</id>
+      <properties>
+        <skip.upgrade.db>false</skip.upgrade.db>
+        <deploy.target>reset-schema-all</deploy.target>
+      </properties>
+    </profile>
+    <profile>
+      <id>upgrade_canvis_db</id>
+      <properties>
+        <skip.upgrade.db>false</skip.upgrade.db>
+        <deploy.target>upgrade-schema-all</deploy.target>
+      </properties>
+    </profile>
+  </profiles>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>setup-canvis-database-schema</id>
+            <phase>generate-test-sources</phase>
+            <configuration>
+              <skip>${skip.upgrade.db}</skip>
+              <target>
+                <ant antfile="${project.basedir}/build/ant/build.xml" target="${deploy.target}" inheritAll="false">
+                  <property name="basedir" value="${project.basedir}"/>
+                  <property name="deploy.target" value="${deploy.target}"/>
+                  <property name="canvis.db.url" value="${canvis.db.url}"/>
+                  <property name="canvis.db.admin.url" value="${canvis.db.admin.url}"/>
+                  <property name="canvis.db.schema" value="${canvis.db.schema}"/>
+                  <property name="canvis.db.user" value="${canvis.db.user}"/>
+                  <property name="canvis.db.password" value="${canvis.db.password}"/>
+                </ant>
+              </target>
+            </configuration>
+            <goals>
+              <goal>run</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>

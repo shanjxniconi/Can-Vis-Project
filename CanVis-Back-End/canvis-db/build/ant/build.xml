@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="canvis-db" default="upgrade-canvis-schema-all">
+
+  <!--
+    Schema orchestration only: every table has exactly one persist owner.
+    Today that owner is canvis-service-persist; future shared persist modules
+    are appended here in dependency order.
+  -->
+  <property name="core.persist.dir" value="${basedir}/../canvis-service/canvis-service-persist"/>
+
+  <target name="upgrade-canvis-schema-all" description="apply pending versions of every persist module">
+    <ant antfile="${core.persist.dir}/build/ant/build.xml" target="upgrade-schema-all"
+         inheritAll="true" dir="${core.persist.dir}"/>
+  </target>
+
+  <target name="reset-canvis-schema-all" description="drop/create the schema and recreate every table">
+    <ant antfile="${core.persist.dir}/build/ant/build.xml" target="reset-schema-all"
+         inheritAll="true" dir="${core.persist.dir}"/>
+  </target>
+
+  <target name="init-canvis-schema-all" depends="reset-canvis-schema-all" description="alias of reset-canvis-schema-all"/>
+
+</project>

@@ -1,0 +1,11 @@
+{
+  "urls": [
+    {
+      "name": "CanVis Core",
+      "url": "../swagger/swagger-core-api.yaml"
+    }
+  ],
+  "deepLinking": true,
+  "displayRequestDuration": true,
+  "defaultModelsExpandDepth": 2
+}

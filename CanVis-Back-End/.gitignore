@@ -1,0 +1,11 @@
+target/
+log/
+*.log
+*.iml
+.idea/
+.vs/
+.DS_Store
+data/
+*.jar
+!canvis-service/canvis-service-persist/lib/*.jar
+!canvis-library/canvis-library-persist/lib/*.jar

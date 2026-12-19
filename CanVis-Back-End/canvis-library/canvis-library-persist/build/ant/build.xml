@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="canvis-library-persist" default="install-canvis-routines">
+
+  <property name="routines.dir" value="${basedir}/src/main/resources/mysql/stored-routines"/>
+  <property name="db.classpath" value="${basedir}/lib/mysql-connector-java-8.0.15.jar"/>
+  <property name="db.driver" value="com.mysql.cj.jdbc.Driver"/>
+
+  <!--
+    Installs the versioned DDL procedures (CREATE_TABLE / ALTER_TABLE / ...) and
+    bootstraps SCHEMA_VERSIONS. The procedures are idempotent: each script drops
+    the procedure before creating it, so this target can run on every deploy.
+  -->
+  <target name="install-canvis-routines" description="install shared DDL stored procedures">
+    <echo message="[canvis-library] installing stored routines into ${canvis.db.schema}"/>
+    <sql driver="${db.driver}"
+         url="${canvis.db.url}"
+         userid="${canvis.db.user}"
+         password="${canvis.db.password}"
+         classpath="${db.classpath}"
+         print="true"
+         delimiter="/"
+         delimitertype="row"
+         keepformat="yes"
+         autocommit="true"
+         onerror="abort">
+      <transaction src="${routines.dir}/create_sequence.sql"/>
+      <transaction src="${routines.dir}/create_trigger.sql"/>
+      <transaction src="${routines.dir}/create_schema_version_table.sql"/>
+      <transaction src="${routines.dir}/check_schema_version.sql"/>
+      <transaction src="${routines.dir}/insert_schema_version.sql"/>
+      <transaction src="${routines.dir}/check_schema.sql"/>
+      <transaction src="${routines.dir}/check_foreign_key.sql"/>
+      <transaction src="${routines.dir}/replace_data_type.sql"/>
+      <transaction src="${routines.dir}/execute_ddl.sql"/>
+      <transaction src="${routines.dir}/create_table.sql"/>
+      <transaction src="${routines.dir}/alter_table.sql"/>
+      <transaction src="${routines.dir}/drop_table.sql"/>
+      <transaction src="${routines.dir}/rename_table.sql"/>
+      <transaction src="${routines.dir}/rename_column.sql"/>
+      <transaction src="${routines.dir}/create_index.sql"/>
+      <transaction src="${routines.dir}/drop_index.sql"/>
+      <transaction src="${routines.dir}/alter_constraint.sql"/>
+      <transaction src="${routines.dir}/dynamic_sql.sql"/>
+    </sql>
+  </target>
+
+  <target name="default" depends="install-canvis-routines"/>
+
+</project>
