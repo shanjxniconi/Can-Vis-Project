@@ -7,6 +7,14 @@
 - 本机（或局域网内可达）的 MySQL 8，库 `canvis`、账号 `canvis/canvis`；应用镜像用内部
   `framework/jdk:17.0` / `utilities/nginx:1.14`，构建不依赖 Docker Hub
 - 离线构建加 `-o`；要求本地仓库已缓存 Spring Boot 2.6.15 等依赖
+- 仓库根 `.mvn/settings.xml` 是本项目的 Maven settings：不含任何 `repositories`、
+  `pluginRepositories`、`profiles` 或 `servers`。`.mvn/maven.config` 通过 `-s`/`-gs`
+  把它同时指定为用户 settings 和全局 settings，因此 `mvn clean install` 不会读取
+  `~/.m2/settings.xml` 中的私有仓库/凭据，也不会访问 GStar 的 Nexus；有效仓库只有
+  Maven Central（super POM 默认）和本地仓库。这是由仓库根 `.mvn` 自动生效的，从仓库
+  根目录或 `canvis-service` 下执行都一样
+- `.mvn/maven.config` 同时带 `-nsu`，不检查 SNAPSHOT 的远端元数据；本地仓库缺失的
+  release 依赖会按 Maven Central 解析。离线构建仍可加 `-o`
 
 ## 1. 构建与测试（Maven）
 

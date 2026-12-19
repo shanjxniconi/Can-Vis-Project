@@ -34,7 +34,12 @@ mvn -o clean install          # 编译 + 测试 + 安装到本地仓库
 mvn -o test                   # 只跑单元测试（不连数据库）
 ```
 
-离线构建使用 `-o`，要求本地仓库已缓存 Spring Boot 2.6.15 等依赖。
+离线构建使用 `-o`，要求本地仓库已缓存 Spring Boot 2.6.15 等依赖。仓库根
+`.mvn/settings.xml` 是项目专属 Maven settings（无任何仓库/凭据/profile 配置），
+`.mvn/maven.config` 通过 `-s`/`-gs` 强制所有本项目的 Maven 命令使用它（并用 `-nsu`
+关闭 SNAPSHOT 更新检查）：因此不会读取 `~/.m2/settings.xml` 里的 GStar 私有仓库，
+也不会访问 GStar 的 Nexus，只用 Maven Central 和本地仓库。从仓库根目录或
+`canvis-service` 下执行 `mvn clean install` 都自动生效。
 
 ## 建库（唯一入口）
 

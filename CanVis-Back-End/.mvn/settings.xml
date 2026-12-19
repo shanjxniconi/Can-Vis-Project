@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <!--
+    Project-local Maven settings for CanVis.
+
+    This file is passed as both the user settings (-s) and the global settings
+    (-gs) from .mvn/maven.config. It intentionally defines no repositories,
+    pluginRepositories, profiles or servers, so the machine-level
+    ~/.m2/settings.xml (for example private GStar repositories) is never read
+    by builds of this project. Only Maven's built-in Central repository and
+    the local repository are used.
+  -->
+</settings>

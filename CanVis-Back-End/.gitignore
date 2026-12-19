@@ -7,5 +7,4 @@ log/
 .DS_Store
 data/
 *.jar
-!canvis-service/canvis-service-persist/lib/*.jar
-!canvis-library/canvis-library-persist/lib/*.jar
+GSTAR分析.pages
