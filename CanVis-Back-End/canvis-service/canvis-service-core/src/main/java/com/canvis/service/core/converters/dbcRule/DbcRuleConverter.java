@@ -52,6 +52,7 @@ public final class DbcRuleConverter {
         .ruleUnit(rule.getRuleUnit())
         .receivers(rule.getReceivers())
         .ruleFormula(rule.getRuleFormula())
+        .valJson(rule.getValTxt())
         .created(rule.getCreated())
         .updated(rule.getUpdated())
         .build();
@@ -75,5 +76,6 @@ public final class DbcRuleConverter {
     rule.setRuleUnit(request.ruleUnit());
     rule.setReceivers(request.receivers());
     rule.setRuleFormula(request.ruleFormula());
+    rule.setValTxt(request.valJson());
   }
 }

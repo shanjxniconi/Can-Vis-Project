@@ -41,6 +41,23 @@ class DbcRuleConverterTest {
   }
 
   @Test
+  void mapsValJsonToValTxtAndBack() {
+    String valJson = "[{\"value\":0,\"text\":\"Off\"}]";
+    DbcRuleRequest request = DbcRuleRequest.of()
+        .msgName("MsgA")
+        .ruleName("SigA")
+        .byteOrder("MOTOROLA")
+        .ruleFormula("1")
+        .valJson(valJson)
+        .build();
+    DbcRule rule = new DbcRule();
+    rule.setCommonProperties();
+    DbcRuleConverter.apply(rule, request);
+    assertEquals(valJson, rule.getValTxt());
+    assertEquals(valJson, DbcRuleConverter.toDto(rule).valJson());
+  }
+
+  @Test
   void stripsStorageScaleFromDecimalColumns() {
     DbcRule rule = new DbcRule();
     rule.setCommonProperties();

@@ -55,6 +55,52 @@ class DbcParserTest {
   }
 
   @Test
+  void parsesExtendedMultiplexingMarkers() {
+    String dbc = "BO_ 1034 HS_IC_CentralConfig: 8 HS_IC\n"
+        + " SG_ C000_TOTAL_TIME m49152M : 23|32@0+ (0.1,1) [0|1] \"sec\" Vector__XXX\n"
+        + " SG_ PlainMux m49153 : 23|32@0+ (1,0) [0|1] \"\" Vector__XXX\n"
+        + " SG_ LowerSuffix m49154m : 23|32@0+ (1,0) [0|1] \"\" Vector__XXX\n"
+        + " SG_ Central_Config_Index M : 7|16@0+ (1,0) [0|1] \"\" Vector__XXX\n";
+
+    List<DbcMessage> messages = parser.parse(dbc);
+
+    assertEquals(1, messages.size());
+    assertEquals("HS_IC_CentralConfig", messages.get(0).name());
+    assertEquals(4, messages.get(0).signals().size());
+    assertEquals("C000_TOTAL_TIME", messages.get(0).signals().get(0).name());
+    assertEquals("Central_Config_Index", messages.get(0).signals().get(3).name());
+  }
+
+  @Test
+  void parsesValValueTables() {
+    String dbc = "BO_ 145 Body: 8 Body\n"
+        + " SG_ HAZ_SW : 0|1@0+ (1,0) [0|1] \"\" Vector__XXX\n"
+        + " SG_ Turn : 2|2@0+ (1,0) [0|3] \"\" Vector__XXX\n"
+        + "VAL_ 145 HAZ_SW 0 \"Off\" 1 \"On\\\"1\" ;\n";
+
+    List<DbcMessage> messages = parser.parse(dbc);
+
+    DbcSignal haz = messages.get(0).signals().get(0);
+    assertEquals(2, haz.values().size());
+    assertEquals(0L, haz.values().get(0).value());
+    assertEquals("Off", haz.values().get(0).text());
+    assertEquals("On\"1", haz.values().get(1).text());
+    assertTrue(messages.get(0).signals().get(1).values().isEmpty());
+  }
+
+  @Test
+  void rejectsMalformedValLine() {
+    assertThrows(IllegalArgumentException.class,
+        () -> parser.parse("BO_ 1 M: 8 T\n SG_ A : 0|1@0+ (1,0) [0|1] \"\" X\n VAL_ 1 A ;\n"));
+  }
+
+  @Test
+  void rejectsInvalidByteOrder() {
+    assertThrows(IllegalArgumentException.class,
+        () -> parser.parse("BO_ 1 M: 8 T\n SG_ Bad : 0|8@4- (1,0) [0|1] \"\" X\n"));
+  }
+
+  @Test
   void rejectsSignalBeforeMessage() {
     assertThrows(IllegalArgumentException.class,
         () -> parser.parse(" SG_ Orphan : 0|8@1+ (1,0) [0|0] \"\" X\n"));

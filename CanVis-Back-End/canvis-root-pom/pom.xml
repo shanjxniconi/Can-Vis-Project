@@ -29,6 +29,7 @@
     <commons-io.version>2.11.0</commons-io.version>
     <junit-jupiter.version>5.8.2</junit-jupiter.version>
     <mockito.version>4.5.1</mockito.version>
+    <byte-buddy.version>1.14.13</byte-buddy.version>
 
     <jacoco.version>0.8.7</jacoco.version>
     <git-commit-id.version>2.1.12</git-commit-id.version>
@@ -128,6 +129,16 @@
         <artifactId>mockito-core</artifactId>
         <version>${mockito.version}</version>
         <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>net.bytebuddy</groupId>
+        <artifactId>byte-buddy</artifactId>
+        <version>${byte-buddy.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>net.bytebuddy</groupId>
+        <artifactId>byte-buddy-agent</artifactId>
+        <version>${byte-buddy.version}</version>
       </dependency>
 
     </dependencies>

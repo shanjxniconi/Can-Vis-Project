@@ -138,7 +138,7 @@ core 默认 `rs-mode=none`（不注册）；连本地注册中心时加
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/core/dbc/upload` | multipart：`brand` + `file`（一个 `.dbc` 或 `.txt`，≤20MB）→ `DbcImportResponse` |
+| POST | `/core/dbc/upload` | multipart：`brand` + `file`（一个 `.dbc` 或 `.txt`，≤20MB）；可选 query `overwriteManual`（默认 false）→ `DbcImportResponse` |
 | GET | `/core/dbc/getRule/{uuid}` | 单条规则（uuid 为路径参数） |
 | GET | `/dbc/getRules?brand=&msgName=&canId=&ruleName=&transmitterName=` | Criteria 查询，返回数组 |
 | POST | `/core/dbc/add` | 手工新增一条规则（`DbcRuleRequest`） |
@@ -148,10 +148,12 @@ core 默认 `rs-mode=none`（不注册）；连本地注册中心时加
 | GET | `/core/health-check` | 健康检查 |
 
 ```bash
-# 多文件上传，带品牌
+# 单文件上传，带品牌
 curl -s -F "brand=BYD" -F "file=@a.dbc" localhost:8080/core/dbc/upload
-# [{"brand":"BYD","fileName":"a.dbc","importUuid":"...","ruleCount":2,
-#   "messageCount":2,"duplicate":false,"importedAt":"..."}, ...]
+# {"brand":"BYD","fileName":"a.dbc","importUuid":"...","ruleCount":2,
+#   "messageCount":2,"duplicate":false,"importedAt":"...",
+#   "added":2,"updated":0,"deleted":0,"skippedManual":0,
+#   "preservedManual":0,"overwrittenManual":0}
 
 # 条件查询
 curl -s "localhost:6080/dbc/getRules?brand=BYD&msgName=MsgA&canId=100"
@@ -169,15 +171,20 @@ curl -s -X DELETE -H 'Content-Type: application/json' localhost:6080/dbc/delete-
 ```
 
 导入语义：`(BRAND, FILE_HASH)` 相同直接返回已有导入（`duplicate=true`，不重复解析）；
-哈希不同则按 `(BRAND, MSG_NAME, CAN_ID)` **覆盖**该品牌该报文的旧规则，其他报文与其他
-品牌都不受影响。手工新增/修改要求 `(BRAND, CAN_ID, RULE_NAME)` 唯一（同一 CAN ID 下规则名唯一；不同 CAN ID 可同名）。
+哈希不同则按业务键差异同步：报文按 `(BRAND, CAN_ID)` 定位，规则按 `(BRAND, CAN_ID, RULE_NAME)` 匹配，
+已存在的导入规则原地更新（保留 id/uuid/created），新规则插入，新文件中消失的旧导入规则才删除；
+手工规则（`IMPORT_UUID` 为空）默认保留并在冲突时跳过（`skippedManual`/`preservedManual`），
+只有 `overwriteManual=true` 才会原地覆盖冲突的手工规则（`overwrittenManual`）。其他报文与其他品牌不受影响。
+响应中的 `added/updated/deleted/skippedManual/preservedManual/overwrittenManual` 给出本次同步计数；
+`duplicate=true` 时这些计数均为 0。手工新增/修改要求 `(BRAND, CAN_ID, RULE_NAME)` 唯一（同一 CAN ID 下规则名唯一；不同 CAN ID 可同名）。
+上传时会解析 DBC 的 `VAL_` 值标签，写入 `CV_DBC_RULE.VAL_TXT`；规则接口中以 `valJson` 字段读写（JSON 数组）。
 
 ## 表
 
 | 表 | 说明 |
 | --- | --- |
 | `CV_DBC_IMPORT` | 导入元数据：品牌、文件名、SHA-256、规则数、导入时间（`UK: brand+hash`） |
-| `CV_DBC_RULE` | 信号规则：品牌 + 报文名/发送节点/DLC/CAN ID + 起始位、位长、字节序、符号、因子、偏移、上下限、单位、接收节点、原始公式（`UK: brand+msg+can+rule`） |
+| `CV_DBC_RULE` | 信号规则：品牌 + 报文名/发送节点/DLC/CAN ID + 起始位、位长、字节序、符号、因子、偏移、上下限、单位、接收节点、值标签、原始公式（`UK: brand+can+rule`） |
 | `SCHEMA_VERSIONS` | DDL 版本账本（由存储过程维护） |
 
 `CV_ANALYSIS_RESULT` 首版不建，analysis 规则后续再补。上传文件不落库，CSV 解码

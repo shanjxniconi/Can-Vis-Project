@@ -52,13 +52,15 @@ core 的 `rs-mode=none` 时完全不连注册中心；`simple` 时按
 ## 3. DBC 业务链路
 
 ```
-POST /core/dbc/upload (multipart: brand + file)
+POST /core/dbc/upload (multipart: brand + file；可选 query overwriteManual)
   └─ DbcImportService
        ├─ 校验 brand / 文件：非空、.dbc 或 .txt、≤20MB
        ├─ SHA-256，按 (brand, hash) 判重
-       ├─ DbcParser：BO_ / SG_ → DbcMessage / DbcSignal
-       ├─ 每报文：deleteByModule(brand, msgName, canId) + saveAll(new rules)
-       └─ 更新 RULE_COUNT，返回 List<DbcImportResponse>
+       ├─ DbcParser：BO_ / SG_ / VAL_ → DbcMessage / DbcSignal
+       ├─ 每报文：DbcRuleSyncService.syncModule(brand, canId, rules, overwriteManual)
+       │    ├─ 按 (canId, ruleName) 差异同步：新增/原地更新/删除旧导入规则
+       │    └─ 手工规则（importUuid 为空）默认保留，overwriteManual=true 才覆盖
+       └─ 更新 RULE_COUNT，返回单个 DbcImportResponse（含同步计数）
 
 GET/POST/PUT/DELETE /core/dbc/{getRule/{uuid},getRules,add,update/{uuid},delete,delete-batch}
   └─ DbcRuleService → DbcRuleDaoImpl → IDbcRuleDao
@@ -66,13 +68,17 @@ GET/POST/PUT/DELETE /core/dbc/{getRule/{uuid},getRules,add,update/{uuid},delete,
 
 要点：
 
-- 品牌是一等字段：判重、唯一约束、覆盖、查询全部带 `brand`。
+- 品牌是一等字段：判重、唯一约束、同步、查询全部带 `brand`。
 - 解析与入库在同一个事务里；任何一行格式错误整批回滚（400）。
 - 原始 DBC 字节只存在于请求内存，不落库。
-- 哈希命中直接返回，`duplicate=true`、`messageCount=0`（未重新解析）。
-- 手工新增/修改要求 `(brand, msgName, canId, ruleName)` 唯一；删除按 UUID。
-- `DbcParser` 只认 `BO_`/`SG_`，`CM_`/`BA_`/`VAL_` 等段落忽略；信号行必须匹配完整的
-  `start|length@order± (factor,offset) [min|max] "unit" receivers` 格式。
+- 哈希命中直接返回，`duplicate=true`、`messageCount=0`（未重新解析），六个同步计数均为 0。
+- 差异同步保留已存在导入规则的 `id`/`uuid`/`created`，只更新业务字段、`importUuid` 与 `updated`；
+  新文件缺失的旧导入规则删除，手工规则默认保护，响应给出 `added/updated/deleted/skippedManual/preservedManual/overwrittenManual`。
+- 手工新增/修改要求 `(brand, canId, ruleName)` 唯一；删除按 UUID。
+- `DbcParser` 解析 `BO_`/`SG_`/`VAL_`，`CM_`/`BA_`/`SG_MUL_VAL_` 等段落忽略；信号行必须匹配完整的
+  `start|length@order± (factor,offset) [min|max] "unit" receivers` 格式；信号名后的
+  `M`/`m<value>`/`m<value>M` 复用标记会被接受并忽略。
+- `VAL_` 值标签按 `(CAN_ID, 信号名)` 关联，导入时序列化为 `valJson` 写入 `VAL_TXT`。
 
 ## 4. DAO 约定
 

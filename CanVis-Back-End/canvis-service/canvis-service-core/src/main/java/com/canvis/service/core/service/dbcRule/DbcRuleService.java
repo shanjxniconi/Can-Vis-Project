@@ -115,6 +115,7 @@ public class DbcRuleService {
         .ruleUnit(text(in.ruleUnit(), rule.getRuleUnit()))
         .receivers(text(in.receivers(), rule.getReceivers()))
         .ruleFormula(text(in.ruleFormula(), rule.getRuleFormula()))
+        .valJson(text(in.valJson(), rule.getValTxt()))
         .build();
   }
 
@@ -174,6 +175,7 @@ public class DbcRuleService {
         .ruleUnit(request.ruleUnit())
         .receivers(request.receivers())
         .ruleFormula(request.ruleFormula() == null ? "" : request.ruleFormula())
+        .valJson(StringUtils.hasText(request.valJson()) ? request.valJson() : null)
         .build();
   }
 

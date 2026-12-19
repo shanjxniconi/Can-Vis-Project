@@ -53,11 +53,8 @@ public class DbcRuleDaoImpl {
     return dao.findByBrandAndImportUuidOrderByMsgNameAscStartBitAsc(brand, importUuid);
   }
 
-  @Transactional
-  public int replaceModule(String brand, String msgName, Integer canId, List<DbcRule> rules) {
-    int removed = dao.deleteByModule(brand, msgName, canId);
-    dao.saveAll(rules);
-    return removed;
+  public List<DbcRule> findByModule(String brand, Integer canId) {
+    return dao.findByBrandAndCanIdOrderByRuleNameAsc(brand, canId);
   }
 
   /** getRules is a flat list; id ascending is the stable, insertion-order contract. */

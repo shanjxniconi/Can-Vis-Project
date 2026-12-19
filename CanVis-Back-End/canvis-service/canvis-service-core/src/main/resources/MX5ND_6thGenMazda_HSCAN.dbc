@@ -96,9 +96,9 @@ BO_ 607 HS_IC_PSM_MZ: 8 HS_IC
 BO_ 1034 HS_IC_CentralConfig: 8 HS_IC
    SG_ C000_TOTAL_TIME m49152M : 23|32@0+ (0.1,1) [0|1] "sec" Vector__XXX
    SG_ C001_ODO m49153M : 23|32@0+ (1,0) [0|1] "km" Vector__XXX
-   SG_ C100_VIN_1_6 m49408M : 23|48@4- (1,0) [0|1] "" Vector__XXX
-   SG_ C101_VIN_7_12 m49409M : 23|48@4- (1,0) [0|1] "" Vector__XXX
-   SG_ C102_VIN_13_17 m49410M : 23|40@4- (1,0) [0|1] "" Vector__XXX
+   SG_ C100_VIN_1_6 m49408M : 23|48@0+ (1,0) [0|1] "" Vector__XXX
+   SG_ C101_VIN_7_12 m49409M : 23|48@0+ (1,0) [0|1] "" Vector__XXX
+   SG_ C102_VIN_13_17 m49410M : 23|40@0+ (1,0) [0|1] "" Vector__XXX
    SG_ C103 m49411M : 23|48@0+ (1,0) [0|1] "" Vector__XXX
    SG_ C104 m49412M : 23|48@0+ (1,0) [0|1] "" Vector__XXX
    SG_ BF00_IG_ON_Timer m48896M : 39|16@0+ (1,0) [0|1] "sec" Vector__XXX

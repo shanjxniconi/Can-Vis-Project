@@ -1,28 +1,32 @@
 package com.canvis.service.core.service.dbcImport;
 
 import com.canvis.service.core.dao.dbcImport.DbcImportDaoImpl;
-import com.canvis.service.core.dao.dbcRule.DbcRuleDaoImpl;
 import com.canvis.service.core.dto.dbcImport.DbcImportResponse;
 import com.canvis.service.core.entity.dbcImport.DbcImport;
 import com.canvis.service.core.entity.dbcRule.DbcRule;
+import com.canvis.service.core.service.dbcRule.DbcRuleSyncService;
+import com.canvis.service.core.service.dbcRule.DbcRuleValidator;
 import com.canvis.lib.utility.dto.dbc.DbcMessage;
 import com.canvis.lib.utility.dto.dbc.DbcSignal;
+import com.canvis.lib.utility.dto.dbc.DbcValue;
+import com.canvis.lib.utility.util.JsonUtil;
 import com.canvis.lib.utility.util.dbc.DbcParser;
-import com.canvis.service.core.service.dbcRule.DbcRuleValidator;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * DBC upload pipeline: brand + hash -> dedupe -> parse -> replace rules module
- * by module for that brand. Only metadata is kept in CV_DBC_IMPORT; uploaded
+ * DBC upload pipeline: brand + hash -> dedupe -> parse -> diff-sync rules per
+ * CAN module for that brand. Only metadata is kept in CV_DBC_IMPORT; uploaded
  * bytes are never persisted.
  */
 @Service
@@ -33,24 +37,34 @@ public class DbcImportService {
 
   private final DbcParser parser;
   private final DbcImportDaoImpl importDao;
-  private final DbcRuleDaoImpl ruleDao;
+  private final DbcRuleSyncService ruleSyncService;
 
-  public DbcImportService(DbcParser parser, DbcImportDaoImpl importDao, DbcRuleDaoImpl ruleDao) {
+  public DbcImportService(DbcParser parser, DbcImportDaoImpl importDao,
+                          DbcRuleSyncService ruleSyncService) {
     this.parser = parser;
     this.importDao = importDao;
-    this.ruleDao = ruleDao;
+    this.ruleSyncService = ruleSyncService;
   }
 
-  @Transactional
   public DbcImportResponse importDbc(String brand, MultipartFile file) {
+    return importDbc(brand, file, false);
+  }
+
+  /**
+   * @param overwriteManual when true, manual rules with the same rule identity
+   *        are updated in place; when false (default) they are left untouched
+   *        and reported as skipped/manual conflicts.
+   */
+  @Transactional
+  public DbcImportResponse importDbc(String brand, MultipartFile file, boolean overwriteManual) {
     String scopedBrand = DbcRuleValidator.requireBrand(brand);
     if (file == null) {
       throw new IllegalArgumentException("DBC file is required");
     }
-    return importOne(scopedBrand, file);
+    return importOne(scopedBrand, file, overwriteManual);
   }
 
-  private DbcImportResponse importOne(String brand, MultipartFile file) {
+  private DbcImportResponse importOne(String brand, MultipartFile file, boolean overwriteManual) {
     byte[] bytes = read(file);
     String fileName = file.getOriginalFilename() == null ? "upload.dbc" : file.getOriginalFilename();
     String lowerName = fileName.toLowerCase();
@@ -62,10 +76,17 @@ public class DbcImportService {
     Optional<DbcImport> existing = importDao.findByBrandAndFileHash(brand, hash);
     if (existing.isPresent()) {
       DbcImport imported = existing.get();
-      return response(imported, 0, true);
+      return response(imported, 0, true, 0, 0, 0, 0, 0, 0);
     }
 
     List<DbcMessage> messages = parser.parse(new String(bytes, StandardCharsets.UTF_8));
+    Set<Integer> seenCanIds = new HashSet<>();
+    for (DbcMessage message : messages) {
+      if (!seenCanIds.add(message.canId())) {
+        throw new IllegalArgumentException("Duplicate CAN ID in DBC file: " + message.canId());
+      }
+    }
+
     DbcImport imported = new DbcImport();
     imported.setCommonProperties();
     imported.setBrand(brand);
@@ -76,17 +97,33 @@ public class DbcImportService {
     importDao.save(imported);
 
     int ruleCount = 0;
+    int added = 0;
+    int updated = 0;
+    int deleted = 0;
+    int skippedManual = 0;
+    int preservedManual = 0;
+    int overwrittenManual = 0;
     for (DbcMessage message : messages) {
       List<DbcRule> rules = toRules(brand, message, imported.getUuid());
-      ruleDao.replaceModule(brand, message.name(), message.canId(), rules);
+      DbcRuleSyncService.SyncResult result =
+          ruleSyncService.syncModule(brand, message.canId(), rules, overwriteManual);
       ruleCount += rules.size();
+      added += result.added();
+      updated += result.updated();
+      deleted += result.deleted();
+      skippedManual += result.skippedManual();
+      preservedManual += result.preservedManual();
+      overwrittenManual += result.overwrittenManual();
     }
     imported.setRuleCount(ruleCount);
     importDao.save(imported);
-    return response(imported, messages.size(), false);
+    return response(imported, messages.size(), false, added, updated, deleted, skippedManual,
+        preservedManual, overwrittenManual);
   }
 
-  private DbcImportResponse response(DbcImport imported, int messageCount, boolean duplicate) {
+  private DbcImportResponse response(DbcImport imported, int messageCount, boolean duplicate,
+                                     int added, int updated, int deleted, int skippedManual,
+                                     int preservedManual, int overwrittenManual) {
     return DbcImportResponse.of()
         .brand(imported.getBrand())
         .fileName(imported.getFileName())
@@ -96,6 +133,12 @@ public class DbcImportService {
         .messageCount(messageCount)
         .duplicate(duplicate)
         .importedAt(imported.getImportedAt())
+        .added(added)
+        .updated(updated)
+        .deleted(deleted)
+        .skippedManual(skippedManual)
+        .preservedManual(preservedManual)
+        .overwrittenManual(overwrittenManual)
         .build();
   }
 
@@ -122,9 +165,15 @@ public class DbcImportService {
       rule.setRuleUnit(signal.unit());
       rule.setReceivers(signal.receivers());
       rule.setRuleFormula(signal.formula());
+      rule.setValTxt(valJson(signal.values()));
       rules.add(rule);
     }
     return rules;
+  }
+
+  /** Serialize the signal's VAL_ entries; a signal without VAL_ leaves VAL_TXT null. */
+  private static String valJson(List<DbcValue> values) {
+    return values == null || values.isEmpty() ? null : JsonUtil.render(values);
   }
 
   private byte[] read(MultipartFile file) {

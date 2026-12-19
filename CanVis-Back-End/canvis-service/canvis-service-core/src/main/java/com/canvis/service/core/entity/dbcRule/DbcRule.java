@@ -48,19 +48,19 @@ public class DbcRule extends BaseEntity {
   @Column(name = "SIGNED", nullable = false)
   private Boolean signed;
 
-  @Column(name = "FACTOR", nullable = false, precision = 38, scale = 15)
+  @Column(name = "FACTOR", nullable = false, precision = 20, scale = 9)
   private BigDecimal factor;
 
-  @Column(name = "OFFSET_VALUE", nullable = false, precision = 38, scale = 15)
+  @Column(name = "OFFSET_VALUE", nullable = false, precision = 20, scale = 9)
   private BigDecimal offsetValue;
 
-  @Column(name = "MIN_VALUE", precision = 38, scale = 15)
+  @Column(name = "MIN_VALUE", precision = 20, scale = 9)
   private BigDecimal minValue;
 
-  @Column(name = "MAX_VALUE", precision = 38, scale = 15)
+  @Column(name = "MAX_VALUE", precision = 20, scale = 9)
   private BigDecimal maxValue;
 
-  @Column(name = "RULE_UNIT", length = 32)
+  @Column(name = "RULE_UNIT", length = 128)
   private String ruleUnit;
 
   @Column(name = "RECEIVERS", length = 500)
@@ -68,6 +68,9 @@ public class DbcRule extends BaseEntity {
 
   @Column(name = "RULE_FORMULA", nullable = false, length = 512)
   private String ruleFormula;
+
+  @Column(name = "VAL_TXT", columnDefinition = "TEXT")
+  private String valTxt;
 
   public String getBrand() {
     return brand;
@@ -211,5 +214,13 @@ public class DbcRule extends BaseEntity {
 
   public void setRuleFormula(String ruleFormula) {
     this.ruleFormula = ruleFormula;
+  }
+
+  public String getValTxt() {
+    return valTxt;
+  }
+
+  public void setValTxt(String valTxt) {
+    this.valTxt = valTxt;
   }
 }

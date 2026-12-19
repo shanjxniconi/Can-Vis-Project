@@ -21,10 +21,7 @@ public interface IDbcRuleDao extends JpaRepository<DbcRule, Long>, JpaSpecificat
   boolean existsByBrandAndCanIdAndRuleNameAndUuidNot(String brand, Integer canId, String ruleName,
                                                      String uuid);
 
-  @Modifying
-  @Query("delete from DbcRule r where r.brand = :brand and r.msgName = :msgName and r.canId = :canId")
-  int deleteByModule(@Param("brand") String brand, @Param("msgName") String msgName,
-                     @Param("canId") Integer canId);
+  List<DbcRule> findByBrandAndCanIdOrderByRuleNameAsc(String brand, Integer canId);
 
   int deleteByUuid(String uuid);
 

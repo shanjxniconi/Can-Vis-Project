@@ -1,8 +1,13 @@
 package com.canvis.service.core.service.dbcRule;
 
+import com.canvis.lib.utility.util.JsonUtil;
 import com.canvis.service.core.dto.dbcRule.DbcRuleRequest;
+import com.fasterxml.jackson.core.type.TypeReference;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.util.StringUtils;
 
 /** Field-level validation shared by upload and manual CRUD. */
@@ -45,14 +50,25 @@ public final class DbcRuleValidator {
     if (!"MOTOROLA".equals(byteOrder) && !"INTEL".equals(byteOrder)) {
       throw new IllegalArgumentException("byteOrder must be MOTOROLA or INTEL");
     }
-    if (request.ruleUnit() != null && request.ruleUnit().length() > 32) {
-      throw new IllegalArgumentException("ruleUnit must be at most 32 characters");
+    if (request.ruleUnit() != null && request.ruleUnit().length() > 128) {
+      throw new IllegalArgumentException("ruleUnit must be at most 128 characters");
     }
     if (request.receivers() != null && request.receivers().length() > 500) {
       throw new IllegalArgumentException("receivers must be at most 500 characters");
     }
     if (request.ruleFormula() != null && request.ruleFormula().length() > 512) {
       throw new IllegalArgumentException("ruleFormula must be at most 512 characters");
+    }
+    if (StringUtils.hasText(request.valJson())) {
+      if (request.valJson().getBytes(StandardCharsets.UTF_8).length > 65535) {
+        throw new IllegalArgumentException("valJson must be at most 65535 bytes");
+      }
+      try {
+        JsonUtil.parse(request.valJson(), new TypeReference<List<Map<String, Object>>>() { });
+      } catch (RuntimeException e) {
+        throw new IllegalArgumentException(
+            "valJson must be a JSON array of {\"value\",\"text\"} objects");
+      }
     }
   }
 

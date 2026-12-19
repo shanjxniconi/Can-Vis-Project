@@ -47,3 +47,8 @@ CALL ALTER_TABLE('CV_DBC_RULE','CV_DBC_RULE.MAX_VALUE',3,'MODIFY','MAX_VALUE','D
 -- MSG_NAME is descriptive only and no longer part of the key.
 CALL DROP_INDEX('CV_DBC_RULE','CV_DBC_RULE.UK_3',4);
 CALL ALTER_CONSTRAINT('CV_DBC_RULE','CV_DBC_RULE.UK_4',4,'ADD',' ADD CONSTRAINT CV_DBC_RULE_UK_4 UNIQUE (BRAND, CAN_ID, RULE_NAME)');
+
+-- v5: long description-like units need room, and each rule keeps the DBC VAL_
+-- value labels parsed for its signal as a JSON array of {"value","text"}.
+CALL ALTER_TABLE('CV_DBC_RULE','CV_DBC_RULE.RULE_UNIT',5,'MODIFY','RULE_UNIT','VARCHAR(128)','','NULL');
+CALL ALTER_TABLE('CV_DBC_RULE','CV_DBC_RULE.VAL_TXT',5,'ADD','VAL_TXT','TEXT','','NULL');

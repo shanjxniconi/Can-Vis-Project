@@ -25,7 +25,8 @@ public record DbcRuleRequest(
     BigDecimal maxValue,
     String ruleUnit,
     String receivers,
-    String ruleFormula) {
+    String ruleFormula,
+    String valJson) {
 
   public static Builder of() {
     return new Builder();
@@ -51,6 +52,7 @@ public record DbcRuleRequest(
     private String ruleUnit;
     private String receivers;
     private String ruleFormula;
+    private String valJson;
 
     public Builder uuid(String uuid) {
       this.uuid = uuid;
@@ -142,10 +144,15 @@ public record DbcRuleRequest(
       return this;
     }
 
+    public Builder valJson(String valJson) {
+      this.valJson = valJson;
+      return this;
+    }
+
     public DbcRuleRequest build() {
       return new DbcRuleRequest(uuid, brand, msgName, transmitterName, msgDlc, canId, ruleName,
           startBit, bitLength, byteOrder, signed, factor, offsetValue, minValue, maxValue, ruleUnit,
-          receivers, ruleFormula);
+          receivers, ruleFormula, valJson);
     }
   }
 }

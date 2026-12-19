@@ -22,7 +22,8 @@ public class DbcImportController {
 
   @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public DbcImportResponse upload(@RequestParam String brand,
-                                  @RequestParam("file") MultipartFile file) {
-    return importService.importDbc(brand, file);
+                                  @RequestParam("file") MultipartFile file,
+                                  @RequestParam(defaultValue = "false") boolean overwriteManual) {
+    return importService.importDbc(brand, file, overwriteManual);
   }
 }

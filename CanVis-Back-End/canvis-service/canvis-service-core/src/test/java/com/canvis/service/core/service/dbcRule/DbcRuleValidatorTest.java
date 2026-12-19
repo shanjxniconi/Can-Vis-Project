@@ -51,6 +51,22 @@ class DbcRuleValidatorTest {
   }
 
   @Test
+  void acceptsLongDescriptionUnitAndRejectsOverlongUnit() {
+    DbcRuleValidator.validate(valid().ruleUnit("x".repeat(128)).build());
+    assertThrows(IllegalArgumentException.class,
+        () -> DbcRuleValidator.validate(valid().ruleUnit("x".repeat(129)).build()));
+  }
+
+  @Test
+  void validatesValJson() {
+    DbcRuleValidator.validate(valid().valJson("[{\"value\":0,\"text\":\"Off\"}]").build());
+    assertThrows(IllegalArgumentException.class,
+        () -> DbcRuleValidator.validate(valid().valJson("not-json").build()));
+    assertThrows(IllegalArgumentException.class,
+        () -> DbcRuleValidator.validate(valid().valJson("{\"value\":0}").build()));
+  }
+
+  @Test
   void defaultsOptionalNumbers() {
     assertEquals(BigDecimal.ONE, DbcRuleValidator.factorOrOne(null));
     assertEquals(BigDecimal.ZERO, DbcRuleValidator.offsetOrZero(null));

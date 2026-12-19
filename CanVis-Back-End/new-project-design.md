@@ -7,9 +7,9 @@
 
 **做**：
 
-- 按品牌上传一个或多个 `.dbc`（每个 ≤20MB），解析 `BO_` / `SG_`，写入
+- 按品牌上传单个 `.dbc`/`.txt`（≤20MB），解析 `BO_` / `SG_`，写入
   `CV_DBC_IMPORT` + `CV_DBC_RULE`。
-- 按 `(BRAND, SHA-256)` 幂等；按 `(BRAND, MSG_NAME, CAN_ID)` 覆盖该品牌的旧规则。
+- 按 `(BRAND, SHA-256)` 幂等；导入按业务键差异同步：报文按 `(BRAND, CAN_ID)`、规则按 `(BRAND, CAN_ID, RULE_NAME)` 原地更新/新增，仅删除新文件缺失的旧导入规则，默认保护手工规则（可选 `overwriteManual` 覆盖）。
 - Criteria 分页查询规则（品牌/报文/CAN ID/信号名/发送节点），以及手工新增、修改、
   单条删除、批量删除。
 - 保留 GStar 的工程骨架：Maven 分层、5757 注册中心、Ant + 存储过程的版本化建表、
@@ -93,7 +93,7 @@ DbcImport (CV_DBC_IMPORT)          DbcRule (CV_DBC_RULE)
   ruleCount                          ruleName
   importedAt                         startBit / bitLength / byteOrder / signed
                                      factor / offsetValue / minValue / maxValue
-                                     ruleUnit / receivers / ruleFormula
+                                     ruleUnit / receivers / ruleFormula / valJson
 ```
 
 解析规则：
@@ -101,7 +101,9 @@ DbcImport (CV_DBC_IMPORT)          DbcRule (CV_DBC_RULE)
 - `BO_ <id> <name>: <dlc> <transmitter>` 开始一个报文；`id & 0x1FFFFFFF`。
 - `SG_ <name> [M|mN] : <start>|<len>@<0|1><+|-> (<factor>,<offset>) [<min>|<max>] "<unit>" <receivers>`。
 - `@0` → `MOTOROLA`，`@1` → `INTEL`；`-` → `SIGNED=true`。
-- 其他段落（`CM_`、`BA_`、`VAL_`…）忽略。
+- `VAL_ <id> <signal> <value> "<text>" ...` 解析为值标签，按 `(CAN_ID, 信号名)` 关联信号，
+  导入后写入 `VAL_TXT`，对外 DTO 字段为 `valJson`（JSON 数组）；`SG_MUL_VAL_` 暂不解析。
+- 其他段落（`CM_`、`BA_`、`SG_MUL_VAL_`…）忽略。
 
 ## 6. API
 
@@ -109,7 +111,7 @@ DbcImport (CV_DBC_IMPORT)          DbcRule (CV_DBC_RULE)
 
 | 方法 | 路径 | 入参 | 返回 |
 | --- | --- | --- | --- |
-| POST | `/core/dbc/upload` | multipart：`brand`、`file`（单个 `.dbc`/`.txt`，≤20MB） | `DbcImportResponse` |
+| POST | `/core/dbc/upload` | multipart：`brand`、`file`（单个 `.dbc`/`.txt`，≤20MB）；可选 query `overwriteManual`（默认 false） | `DbcImportResponse` |
 | GET | `/core/dbc/getRule/{uuid}` | `uuid`（路径参数） | `DbcRuleDto` |
 | GET | `/core/dbc/getRules` | `brand`、`msgName`、`canId`、`ruleName`、`transmitterName` | `List<DbcRuleDto>`（按 id 升序） |
 | POST | `/core/dbc/add` | `DbcRuleRequest` | `DbcRuleDto` |
@@ -118,7 +120,7 @@ DbcImport (CV_DBC_IMPORT)          DbcRule (CV_DBC_RULE)
 | DELETE | `/core/dbc/delete-batch` | JSON 数组 `["uuid", ...]` | 204，无响应体 |
 | GET | `/core/health-check` | — | `HealthCheckDto[]` |
 
-`DbcImportResponse`：`brand, fileName, importUuid, fileHash, ruleCount, messageCount, duplicate, importedAt`。
+`DbcImportResponse`：`brand, fileName, importUuid, fileHash, ruleCount, messageCount, duplicate, importedAt, added, updated, deleted, skippedManual, preservedManual, overwrittenManual`。`duplicate=true` 时六个计数均为 0；手工规则以 `importUuid` 为空识别。
 
 错误：参数/格式错误 400（`ErrorResponseDto`），未找到 404，数据库异常 500。
 
@@ -160,9 +162,9 @@ mvn clean install -P upgrade_canvis_db -pl canvis-service/canvis-service-persist
 ```java
 public interface IDbcRuleDao extends JpaRepository<DbcRule, Long>, JpaSpecificationExecutor<DbcRule> {
   Optional<DbcRule> findByUuid(String uuid);
-  boolean existsByBrandAndMsgNameAndCanIdAndRuleName(String brand, String msgName, Integer canId, String ruleName);
-  @Modifying @Query("delete from DbcRule r where r.brand = :brand and r.msgName = :msgName and r.canId = :canId")
-  int deleteByModule(@Param("brand") String brand, @Param("msgName") String msgName, @Param("canId") Integer canId);
+  boolean existsByBrandAndCanIdAndRuleName(String brand, Integer canId, String ruleName);
+  List<DbcRule> findByBrandAndCanIdOrderByRuleNameAsc(String brand, Integer canId);
+  int deleteByUuidIn(Collection<String> uuids);
 }
 
 @Repository

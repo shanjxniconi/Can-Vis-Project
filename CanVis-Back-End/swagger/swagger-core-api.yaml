@@ -29,6 +29,15 @@ paths:
   /dbc/upload:
     post:
       summary: Upload one DBC file for a brand
+      description: Parse and diff-sync rules for the brand. Imported rules are updated in place; manual rules are protected unless overwriteManual=true.
+      parameters:
+        - name: overwriteManual
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: When true, matching manual rules are overwritten in place instead of skipped
       requestBody:
         required: true
         content:
@@ -46,7 +55,7 @@ paths:
                   description: One .dbc or .txt file, maximum 20MB
       responses:
         '200':
-          description: Import result; duplicate=true when (brand, hash) already existed
+          description: Import result; duplicate=true when (brand, hash) already existed (all sync counters are 0). When not duplicate, counters report added/updated/deleted/skippedManual/preservedManual/overwrittenManual.
           content:
             application/json:
               schema:
@@ -107,7 +116,7 @@ paths:
             type: string
       responses:
         '200':
-          description: Matching rules, ordered by brand, message and start bit
+          description: Matching rules, ordered by id ascending
           content:
             application/json:
               schema:
@@ -132,7 +141,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DbcRule'
         '400':
-          description: Validation error or duplicate (brand, msgName, canId, ruleName)
+          description: Validation error or duplicate (brand, canId, ruleName)
           content:
             application/json:
               schema:
@@ -256,6 +265,24 @@ components:
         importedAt:
           type: string
           format: date-time
+        added:
+          type: integer
+          description: Newly inserted rules
+        updated:
+          type: integer
+          description: Existing rules updated in place (preserving id/uuid/created)
+        deleted:
+          type: integer
+          description: Stale imported rules removed because they are absent from the new file
+        skippedManual:
+          type: integer
+          description: Matching manual rules skipped by default
+        preservedManual:
+          type: integer
+          description: Manual rules absent from the new file that were preserved
+        overwrittenManual:
+          type: integer
+          description: Matching manual rules overwritten when overwriteManual=true
 
     DbcRule:
       type: object
@@ -372,13 +399,17 @@ components:
           type: number
         ruleUnit:
           type: string
-          maxLength: 32
+          maxLength: 128
         receivers:
           type: string
           maxLength: 500
         ruleFormula:
           type: string
           maxLength: 512
+        valJson:
+          type: string
+          nullable: true
+          description: JSON array of {"value","text"} label objects; omit/blank on update keeps the stored value
 
     ErrorResponse:
       type: object

@@ -5,10 +5,10 @@
 CanVis 第一版只做一件事：**把多品牌 DBC 文件变成可查询、可手工维护的结构化规则**，
 为后续 CSV 解码提供依据。
 
-1. 用户选择品牌（`brand`）并上传一个或多个 DBC（每个 ≤20MB）。
+1. 用户选择品牌（`brand`）并上传单个 DBC/文本文件（≤20MB）。
 2. 对每个文件按 `(BRAND, SHA-256)` 判重：
    - 已存在 → 直接返回原导入记录，`duplicate=true`；
-   - 不存在 → 解析 `BO_` / `SG_`，按 `(BRAND, MSG_NAME, CAN_ID)` 覆盖该品牌该报文的旧规则。
+   - 不存在 → 解析 `BO_` / `SG_`，按业务键差异同步：报文 `(BRAND, CAN_ID)`、规则 `(BRAND, CAN_ID, RULE_NAME)`；已存在的导入规则原地更新（保留 id/uuid/created），新规则插入，新文件缺失的旧导入规则删除，手工规则默认保护。
 3. 用户可以按品牌/报文/CAN ID/信号名做 Criteria 查询，也可以手工新增、修改、删除规则。
 4. 上传的原始文件 **不落库**（只在内存中解析）。
 5. `brand` 同时存在于导入表与规则表：导入表用于追溯，规则表用于查询与唯一约束（避免联表）。
@@ -65,9 +65,10 @@ analysis 指标表 `CV_ANALYSIS_RESULT` 首版不建，规则确定后再补。
 | `FACTOR` | DECIMAL(20,9) | NOT NULL DEFAULT 1 | 物理值 = 原始值 × FACTOR + OFFSET；9 位小数（如 0.123456789） |
 | `OFFSET_VALUE` | DECIMAL(20,9) | NOT NULL DEFAULT 0 | 偏移；`OFFSET` 是 MySQL 保留字，故加 `_VALUE` |
 | `MIN_VALUE` / `MAX_VALUE` | DECIMAL(20,9) | NULL | DBC 中括号内的物理范围 |
-| `RULE_UNIT` | VARCHAR(32) | NULL | 单位 |
+| `RULE_UNIT` | VARCHAR(128) | NULL | 单位（DBC 中可能是说明文本） |
 | `RECEIVERS` | VARCHAR(500) | NULL | 接收节点，逗号分隔 |
 | `RULE_FORMULA` | VARCHAR(512) | NOT NULL | 冒号后的原始公式，保留可追溯性 |
+| `VAL_TXT` | TEXT | NULL | DBC `VAL_` 值标签，JSON 数组 `[{"value":0,"text":"Off"}]`；无 `VAL_` 为 NULL |
 
 约束与索引：
 
@@ -83,11 +84,19 @@ analysis 指标表 `CV_ANALYSIS_RESULT` 首版不建，规则确定后再补。
 
 - **幂等**：`(BRAND, FILE_HASH)` 唯一；同品牌重复上传返回原 `importUuid`，`duplicate=true`。
 - **多品牌**：同一个 DBC 可分别导入不同品牌；规则、判重、覆盖全部按 `BRAND` 隔离。
-- **覆盖**：同品牌下 `(MSG_NAME, CAN_ID)` 相同的报文，先删旧规则再写新规则；
-  未出现在新文件中的报文保留（增量导入语义）。
-- **手工 CRUD**：新增/修改要求 `(BRAND, MSG_NAME, CAN_ID, RULE_NAME)` 不重复；
+- **差异同步（不再删后重建）**：同品牌下按 `(CAN_ID)` 定位报文、按 `(CAN_ID, RULE_NAME)` 匹配规则；
+  已存在的导入规则原地更新全部字段（保留 `id`/`uuid`/`created`，更新 `import_uuid`/`updated`），
+  新规则插入，新文件中不存在的旧导入规则删除；未出现在新文件中的报文保留（增量导入语义）。
+- **手工规则保护**：`IMPORT_UUID` 为空的规则视为手工规则。默认与导入规则同键冲突时跳过
+  （`skippedManual`）、导入文件中不存在的旧手工规则保留（`preservedManual`）；
+  请求参数 `overwriteManual=true` 时冲突的手工规则原地覆盖并计入 `overwrittenManual`（仍保留原 `id`/`uuid`/`created`）。
+- **导入响应计数**：`DbcImportResponse` 返回 `added, updated, deleted, skippedManual, preservedManual, overwrittenManual`；
+  `duplicate=true` 时全部为 0。
+- **手工 CRUD**：新增/修改要求 `(BRAND, CAN_ID, RULE_NAME)` 不重复；
   删除支持单条与批量（按 UUID）。
-- **失败**：文件为空、非 `.dbc`、>20MB、`SG_` 出现在 `BO_` 之前、信号行格式错误，
+- **VAL_ 值标签**：解析时按 `(CAN_ID, 信号名)` 关联 `VAL_`，导入后写入 `VAL_TXT`，
+  并在规则的 `valJson` 字段中读写；`SG_MUL_VAL_` 暂不解析。
+- **失败**：文件为空、非 `.dbc`/`.txt`、>20MB、`SG_` 出现在 `BO_` 之前、信号行格式错误，
   均返回 400，整批回滚。
 - **CAN ID**：解析时 `id & 0x1FFFFFFF`，兼容带扩展帧标志位的 DBC。
 
@@ -99,7 +108,8 @@ analysis 指标表 `CV_ANALYSIS_RESULT` 首版不建，规则确定后再补。
   `CREATE_INDEX` / `DROP_INDEX` 内部先查 `SCHEMA_VERSIONS(NAME, VERSION)`，已执行则跳过。
 - 版本号只能追加，**禁止修改历史行**。多品牌是 v2：
   `ALTER_TABLE(..., 'ADD','BRAND',...)` + `DROP_INDEX(UK_2)` + `UK_3(BRAND, MSG_NAME, CAN_ID, RULE_NAME)`；
-  唯一键调整是 v4：`DROP_INDEX(UK_3)` + `UK_4(BRAND, CAN_ID, RULE_NAME)`。
+  唯一键调整是 v4：`DROP_INDEX(UK_3)` + `UK_4(BRAND, CAN_ID, RULE_NAME)`；
+  v5 把 `RULE_UNIT` 扩到 `VARCHAR(128)` 并新增 `VAL_TXT TEXT`。
 - 建表脚本写法固定：
 
 ```sql

@@ -28,6 +28,7 @@ public record DbcRuleDto(
     String ruleUnit,
     String receivers,
     String ruleFormula,
+    String valJson,
     Date created,
     Date updated) {
 
@@ -57,6 +58,7 @@ public record DbcRuleDto(
     private String ruleUnit;
     private String receivers;
     private String ruleFormula;
+    private String valJson;
     private Date created;
     private Date updated;
 
@@ -160,6 +162,11 @@ public record DbcRuleDto(
       return this;
     }
 
+    public Builder valJson(String valJson) {
+      this.valJson = valJson;
+      return this;
+    }
+
     public Builder created(Date created) {
       this.created = created;
       return this;
@@ -173,7 +180,7 @@ public record DbcRuleDto(
     public DbcRuleDto build() {
       return new DbcRuleDto(id, uuid, brand, importUuid, msgName, transmitterName, msgDlc, canId,
           ruleName, startBit, bitLength, byteOrder, signed, factor, offsetValue, minValue, maxValue,
-          ruleUnit, receivers, ruleFormula, created, updated);
+          ruleUnit, receivers, ruleFormula, valJson, created, updated);
     }
   }
 }
