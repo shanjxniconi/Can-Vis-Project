@@ -1,7 +1,7 @@
 package com.canvis.service.core.service.dbcRule;
 
 import com.canvis.service.core.dao.dbcRule.DbcRuleDaoImpl;
-import com.canvis.service.core.entity.dbcRule.DbcRule;
+import com.canvis.service.core.entity.dbcRule.DbcRuleEntity;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -27,10 +27,10 @@ public class DbcRuleSyncService {
   }
 
   @Transactional
-  public SyncResult syncModule(String brand, Integer canId, List<DbcRule> incoming,
+  public SyncResult syncModule(String brand, Integer canId, List<DbcRuleEntity> incoming,
                                boolean overwriteManual) {
-    Map<String, DbcRule> incomingByName = new LinkedHashMap<>();
-    for (DbcRule rule : incoming) {
+    Map<String, DbcRuleEntity> incomingByName = new LinkedHashMap<>();
+    for (DbcRuleEntity rule : incoming) {
       if (incomingByName.putIfAbsent(rule.getRuleName(), rule) != null) {
         throw new IllegalArgumentException(
             "Duplicate signal rule in DBC file: brand=" + brand + ", canId=" + canId
@@ -38,9 +38,9 @@ public class DbcRuleSyncService {
       }
     }
 
-    List<DbcRule> existing = ruleDao.findByModule(brand, canId);
-    Map<String, DbcRule> existingByName = new LinkedHashMap<>();
-    for (DbcRule rule : existing) {
+    List<DbcRuleEntity> existing = ruleDao.findByModule(brand, canId);
+    Map<String, DbcRuleEntity> existingByName = new LinkedHashMap<>();
+    for (DbcRuleEntity rule : existing) {
       existingByName.putIfAbsent(rule.getRuleName(), rule);
     }
 
@@ -48,8 +48,8 @@ public class DbcRuleSyncService {
     int updated = 0;
     int skippedManual = 0;
     int overwrittenManual = 0;
-    for (DbcRule incomingRule : incoming) {
-      DbcRule current = existingByName.get(incomingRule.getRuleName());
+    for (DbcRuleEntity incomingRule : incoming) {
+      DbcRuleEntity current = existingByName.get(incomingRule.getRuleName());
       if (current == null) {
         ruleDao.save(incomingRule);
         added++;
@@ -70,7 +70,7 @@ public class DbcRuleSyncService {
 
     List<String> staleImportedUuids = new ArrayList<>();
     int preservedManual = 0;
-    for (DbcRule current : existing) {
+    for (DbcRuleEntity current : existing) {
       if (incomingByName.containsKey(current.getRuleName())) {
         continue;
       }
@@ -85,7 +85,7 @@ public class DbcRuleSyncService {
         overwrittenManual);
   }
 
-  private static void copyImportedFields(DbcRule target, DbcRule source) {
+  private static void copyImportedFields(DbcRuleEntity target, DbcRuleEntity source) {
     target.setImportUuid(source.getImportUuid());
     target.setMsgName(source.getMsgName());
     target.setTransmitterName(source.getTransmitterName());

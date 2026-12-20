@@ -22,6 +22,7 @@ analysis 指标表 `CV_ANALYSIS_RESULT` 首版不建，规则确定后再补。
 | --- | --- | --- |
 | `CV_DBC_IMPORT` | 导入元数据 | 品牌、文件名、哈希、规则数、导入时间；用于追溯与幂等 |
 | `CV_DBC_RULE` | 信号规则 | 一行一个 `SG_`，报文头（`BO_`）与品牌冗余到每行 |
+| `CV_EXTRA_FORMULA` | 额外公式 | 一条规则最多一条；NORMAL 普通公式 / COUNTER 计数公式 |
 | `SCHEMA_VERSIONS` | DDL 版本账本 | 存储过程维护，业务代码只读 |
 
 不建的表：`CV_FILE` / `CV_FILE_CHUNK`（不保存文件）、`CV_INGEST_JOB` /
@@ -80,7 +81,35 @@ analysis 指标表 `CV_ANALYSIS_RESULT` 首版不建，规则确定后再补。
 - `IDX_MSG (MSG_NAME, CAN_ID)`：跨品牌按报文查询
 - `IDX_IMPORT (IMPORT_UUID)`：按导入批次查询
 
-## 5. 导入与手工维护语义
+## 5. CV_EXTRA_FORMULA（额外公式）
+
+用于在 DBC 规则计算值 `x` 之上再做一层换算（例如把溢出的原始计数还原为连续值）。
+每条 `CV_DBC_RULE` 最多对应一条额外公式（`RULE_UUID` 唯一）。
+
+| 列 | 类型 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| `ID` | BIGINT | PK AUTO_INCREMENT | |
+| `UUID` | CHAR(64) | NOT NULL，UK_1 | 对外标识 |
+| `DELETED` | BOOLEAN | NOT NULL DEFAULT 0 | 与 BaseEntity 一致，当前按物理删除 |
+| `CREATED` / `UPDATED` | DATETIME(6) | NOT NULL | 审计时间 |
+| `RULE_UUID` | CHAR(64) | NOT NULL，UK_2 | 关联 `CV_DBC_RULE.UUID`（软件关联，无物理外键） |
+| `FORMULA_TYPE` | VARCHAR(16) | NOT NULL DEFAULT 'NORMAL' | `NORMAL` 或 `COUNTER`（v2 新增） |
+| `COUNTER_BITS` | INTEGER | NULL | 计数位宽 1..64；NULL 时使用关联规则的 `BIT_LENGTH`（v2 新增） |
+| `FORMULA` | VARCHAR(1024) | NOT NULL | 公式表达式 |
+| `DESCRIPTION` | VARCHAR(500) | NULL | 说明 |
+
+公式规则：
+
+- `NORMAL`：必须包含变量 `x` 且只允许变量 `x`，例如 `x * 2`、`(x + 1) * 2`、`abs(x)`。
+- `COUNTER`：允许变量 `x`（当前 DBC 计算值）、`c`（有符号跳变计数）、`span`（`2^bits * factor`，带符号），至少包含一个；
+  例如只输出计数 `c`，或连续值 `x + c * span`。
+- 校验只做字符白名单 + 递归下降语法/AST 校验，不使用 eval/SpEL；求值由 `FormulaEvaluator` 用 BigDecimal 完成。
+- 计数检测使用解码后的**无符号原始值 raw**：首帧 `c=0`；`diff = raw - lastRaw`，
+  `diff < -half` 时 `c += 1`（65535→0），`diff > half` 时 `c -= 1`（0→65535），`half = 2^(bits-1)`；
+  `c` 用 `BigInteger`，无上限。计数状态按每次 CSV 分析任务/序列在内存中维护，任务开始重置，不做全局静态。
+- 版本演进：v1 建表（3 个业务列），v2 增加 `FORMULA_TYPE` 与 `COUNTER_BITS`，旧数据默认 NORMAL。
+
+## 6. 导入与手工维护语义
 
 - **幂等**：`(BRAND, FILE_HASH)` 唯一；同品牌重复上传返回原 `importUuid`，`duplicate=true`。
 - **多品牌**：同一个 DBC 可分别导入不同品牌；规则、判重、覆盖全部按 `BRAND` 隔离。
@@ -99,8 +128,9 @@ analysis 指标表 `CV_ANALYSIS_RESULT` 首版不建，规则确定后再补。
 - **失败**：文件为空、非 `.dbc`/`.txt`、>20MB、`SG_` 出现在 `BO_` 之前、信号行格式错误，
   均返回 400，整批回滚。
 - **CAN ID**：解析时 `id & 0x1FFFFFFF`，兼容带扩展帧标志位的 DBC。
+- **额外公式**：`CV_EXTRA_FORMULA` 按 `RULE_UUID` 一对一；其公式安全校验与求值实现见第 5 节。
 
-## 6. 建表机制（方案 A）
+## 7. 建表机制（方案 A）
 
 沿用 GStar 的“存储过程 + 版本账本 + Ant”，不引入 Flyway：
 
@@ -130,7 +160,7 @@ mvn clean install -P reset_canvis_db -pl canvis-service/canvis-service-persist
   `<sql delimiter=";" delimitertype="normal">`，否则多条 `CALL` 会被拼成一条。
 - 连接串带 schema；drop/create database 单独用不带 schema 的 `canvis.db.admin.url`。
 
-## 7. 已知约束
+## 8. 已知约束
 
 - MySQL 开启 binlog 时创建 FUNCTION 需要 `log_bin_trust_function_creators=1` 或 SUPER。
 - 过程的数据类型只识别 `INTEGER`（写 `INT` 会报 `UNEXPECTED DATA TYPE`）；

@@ -145,6 +145,11 @@ core 默认 `rs-mode=none`（不注册）；连本地注册中心时加
 | PUT | `/core/dbc/update/{uuid}` | 手工修改（uuid 走路径；body 里的 uuid 若填须一致） |
 | DELETE | `/core/dbc/delete/{uuid}` | 删除一条，返回 204 |
 | DELETE | `/core/dbc/delete-batch` | 批量删除，body 为 uuid 数组，返回 204 |
+| POST | `/core/dbc/extraFormula/add` | 新增额外公式（`ruleUuid`、`formula`、可选 `formulaType`/`counterBits`/`description`） |
+| GET | `/core/dbc/getExtraFormulaByRuleUuid/{ruleUuid}` | 按规则查额外公式 |
+| GET | `/core/dbc/extraFormula/get/{uuid}` | 按 uuid 查额外公式 |
+| PUT | `/core/dbc/extraFormula/update/{uuid}` | 部分更新额外公式 |
+| DELETE | `/core/dbc/extraFormula/delete/{uuid}` | 删除额外公式，返回 204 |
 | GET | `/core/health-check` | 健康检查 |
 
 ```bash
@@ -179,12 +184,18 @@ curl -s -X DELETE -H 'Content-Type: application/json' localhost:6080/dbc/delete-
 `duplicate=true` 时这些计数均为 0。手工新增/修改要求 `(BRAND, CAN_ID, RULE_NAME)` 唯一（同一 CAN ID 下规则名唯一；不同 CAN ID 可同名）。
 上传时会解析 DBC 的 `VAL_` 值标签，写入 `CV_DBC_RULE.VAL_TXT`；规则接口中以 `valJson` 字段读写（JSON 数组）。
 
+额外公式 `formulaType` 默认 `NORMAL`，公式必须包含变量 `x` 且只允许 `x`；
+`COUNTER` 公式允许变量 `x`（DBC 规则计算值）、`c`（有符号跳变计数）、`span`（`2^bits * factor`，带符号），
+至少包含一个。计数值基于解码后的无符号原始值按回绕方向更新（`half=2^(bits-1)`），由调用方按分析任务维护状态。
+校验只做字符白名单和语法解析，不执行 eval。
+
 ## 表
 
 | 表 | 说明 |
 | --- | --- |
 | `CV_DBC_IMPORT` | 导入元数据：品牌、文件名、SHA-256、规则数、导入时间（`UK: brand+hash`） |
 | `CV_DBC_RULE` | 信号规则：品牌 + 报文名/发送节点/DLC/CAN ID + 起始位、位长、字节序、符号、因子、偏移、上下限、单位、接收节点、值标签、原始公式（`UK: brand+can+rule`） |
+| `CV_EXTRA_FORMULA` | 额外公式（与规则一对一）：`formulaType`=`NORMAL`/`COUNTER`、可选 `counterBits`、`formula`、`description` |
 | `SCHEMA_VERSIONS` | DDL 版本账本（由存储过程维护） |
 
 `CV_ANALYSIS_RESULT` 首版不建，analysis 规则后续再补。上传文件不落库，CSV 解码

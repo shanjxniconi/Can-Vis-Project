@@ -13,7 +13,7 @@ import javax.persistence.Table;
  */
 @Entity
 @Table(name = "CV_DBC_RULE")
-public class DbcRule extends BaseEntity {
+public class DbcRuleEntity extends BaseEntity {
 
   @Column(name = "BRAND", nullable = false, length = 64)
   private String brand;

@@ -4,7 +4,7 @@ import com.canvis.lib.spring.util.PageConvertor;
 import com.canvis.lib.utility.dto.PageInfo;
 import com.canvis.lib.utility.exception.DataNotFoundError;
 import com.canvis.service.core.dto.dbcRule.DbcRuleQuery;
-import com.canvis.service.core.entity.dbcRule.DbcRule;
+import com.canvis.service.core.entity.dbcRule.DbcRuleEntity;
 import java.util.Collection;
 import java.util.List;
 import javax.persistence.criteria.Predicate;
@@ -28,15 +28,15 @@ public class DbcRuleDaoImpl {
     this.dao = dao;
   }
 
-  public DbcRule save(DbcRule rule) {
+  public DbcRuleEntity save(DbcRuleEntity rule) {
     return dao.save(rule);
   }
 
-  public List<DbcRule> saveAll(List<DbcRule> rules) {
+  public List<DbcRuleEntity> saveAll(List<DbcRuleEntity> rules) {
     return dao.saveAll(rules);
   }
 
-  public DbcRule findByUuid(String uuid) {
+  public DbcRuleEntity findByUuid(String uuid) {
     return dao.findByUuid(uuid)
         .orElseThrow(() -> new DataNotFoundError("DBC rule not found: " + uuid));
   }
@@ -49,18 +49,18 @@ public class DbcRuleDaoImpl {
     return dao.existsByBrandAndCanIdAndRuleNameAndUuidNot(brand, canId, ruleName, uuid);
   }
 
-  public List<DbcRule> findByImport(String brand, String importUuid) {
+  public List<DbcRuleEntity> findByImport(String brand, String importUuid) {
     return dao.findByBrandAndImportUuidOrderByMsgNameAscStartBitAsc(brand, importUuid);
   }
 
-  public List<DbcRule> findByModule(String brand, Integer canId) {
+  public List<DbcRuleEntity> findByModule(String brand, Integer canId) {
     return dao.findByBrandAndCanIdOrderByRuleNameAsc(brand, canId);
   }
 
   /** getRules is a flat list; id ascending is the stable, insertion-order contract. */
   private static final Sort DEFAULT_SORT = Sort.by(Sort.Order.asc("id"));
 
-  private Specification<DbcRule> specification(DbcRuleQuery query) {
+  private Specification<DbcRuleEntity> specification(DbcRuleQuery query) {
     DbcRuleQuery criteria = query == null ? DbcRuleQuery.of() : query;
     return (root, q, cb) -> {
       Predicate predicate = cb.conjunction();
@@ -87,7 +87,7 @@ public class DbcRuleDaoImpl {
     };
   }
 
-  public List<DbcRule> list(DbcRuleQuery query) {
+  public List<DbcRuleEntity> list(DbcRuleQuery query) {
     return dao.findAll(specification(query), DEFAULT_SORT);
   }
 

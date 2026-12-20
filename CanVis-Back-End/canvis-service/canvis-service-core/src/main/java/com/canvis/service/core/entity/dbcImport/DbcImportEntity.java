@@ -14,7 +14,7 @@ import javax.persistence.TemporalType;
  */
 @Entity
 @Table(name = "CV_DBC_IMPORT")
-public class DbcImport extends BaseEntity {
+public class DbcImportEntity extends BaseEntity {
 
   @Column(name = "BRAND", nullable = false, length = 64)
   private String brand;

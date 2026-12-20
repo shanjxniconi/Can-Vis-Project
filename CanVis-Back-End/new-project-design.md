@@ -94,6 +94,11 @@ DbcImport (CV_DBC_IMPORT)          DbcRule (CV_DBC_RULE)
   importedAt                         startBit / bitLength / byteOrder / signed
                                      factor / offsetValue / minValue / maxValue
                                      ruleUnit / receivers / ruleFormula / valJson
+
+ExtraFormula (CV_EXTRA_FORMULA)
+  uuid / ruleUuid (UK, 1:1 DbcRule.uuid) / formulaType (NORMAL|COUNTER)
+  counterBits (1..64, null 用 rule.bitLength)
+  formula / description
 ```
 
 解析规则：
@@ -104,6 +109,8 @@ DbcImport (CV_DBC_IMPORT)          DbcRule (CV_DBC_RULE)
 - `VAL_ <id> <signal> <value> "<text>" ...` 解析为值标签，按 `(CAN_ID, 信号名)` 关联信号，
   导入后写入 `VAL_TXT`，对外 DTO 字段为 `valJson`（JSON 数组）；`SG_MUL_VAL_` 暂不解析。
 - 其他段落（`CM_`、`BA_`、`SG_MUL_VAL_`…）忽略。
+- 公式校验：字符白名单 + 递归下降语法校验（限制长度/嵌套/函数参数）；NORMAL 只允许变量 x 且必须含 x；
+  COUNTER 允许 x/c/span 且至少一个；不使用 eval/SpEL。求值由 `FormulaEvaluator` 用 BigDecimal 完成。
 
 ## 6. API
 
@@ -118,15 +125,24 @@ DbcImport (CV_DBC_IMPORT)          DbcRule (CV_DBC_RULE)
 | PUT | `/core/dbc/update/{uuid}` | `uuid`（路径参数）、部分 `DbcRuleRequest`（null/空白=不修改） | `DbcRuleDto` |
 | DELETE | `/core/dbc/delete/{uuid}` | `uuid`（路径参数） | 204，无响应体 |
 | DELETE | `/core/dbc/delete-batch` | JSON 数组 `["uuid", ...]` | 204，无响应体 |
+| POST | `/core/dbc/extraFormula/add` | `ruleUuid`、`formula`、可选 `formulaType`（默认 NORMAL）、`counterBits`、`description` | `ExtraFormulaDto` |
+| GET | `/core/dbc/extraFormula/get/{uuid}` | 路径 uuid | `ExtraFormulaDto` |
+| GET | `/core/dbc/getExtraFormulaByRuleUuid/{ruleUuid}` | 路径 ruleUuid | `ExtraFormulaDto` |
+| PUT | `/core/dbc/extraFormula/update/{uuid}` | 路径 uuid；部分 `formula`/`formulaType`/`counterBits`/`description` | `ExtraFormulaDto` |
+| DELETE | `/core/dbc/extraFormula/delete/{uuid}` | 路径 uuid | 204，无响应体 |
 | GET | `/core/health-check` | — | `HealthCheckDto[]` |
 
 `DbcImportResponse`：`brand, fileName, importUuid, fileHash, ruleCount, messageCount, duplicate, importedAt, added, updated, deleted, skippedManual, preservedManual, overwrittenManual`。`duplicate=true` 时六个计数均为 0；手工规则以 `importUuid` 为空识别。
+
+`ExtraFormulaDto`：`id, uuid, ruleUuid, formulaType, counterBits, formula, description, created, updated`。
+`formulaType` 默认 `NORMAL`；`COUNTER` 的公式变量为 `x`（DBC 计算值）、`c`（有符号跳变计数）、
+`span`（`2^counterBits * rule.factor`）。
 
 错误：参数/格式错误 400（`ErrorResponseDto`），未找到 404，数据库异常 500。
 
 ## 7. 数据库与 DDL
 
-三张表：`CV_DBC_IMPORT`、`CV_DBC_RULE`、`SCHEMA_VERSIONS`。字段见 `database-design.md`。
+四张表：`CV_DBC_IMPORT`、`CV_DBC_RULE`、`CV_EXTRA_FORMULA`、`SCHEMA_VERSIONS`。字段见 `database-design.md`。
 
 建表机制（方案 A，照搬 GStar）：
 
@@ -235,8 +251,9 @@ registry 未启动时 core 用 `rs-mode=none` 也可独立工作。`canvis` 是 
 
 ## 12. 后续
 
-1. CSV 解码：上传 → 按 `(msgName, canId)` 找规则 → 位解析 → 返回结构化结果（不落库），
-   限制 20MB / 100001 行。
+1. CSV 解码：上传 → 按 `(msgName, canId)` 找规则 → 位解析 → 按 ExtraFormula（NORMAL/COUNTER）转换
+   → 返回结构化结果（不落库），限制 20MB / 100001 行。公式求值器已提供（`FormulaEvaluator`、
+   `ExtraFormulaEvaluator`、`CounterState`），CSV 上传接口尚未接入。
 2. analysis：规则明确后建 `CV_ANALYSIS_RESULT`，沿用 `AnalysisRule(code, apply)` 扩展点。
 3. 解码结果导出、规则版本对比、DBC 增量合并策略细化。
 4. GraphQL 层：新增 `canvis-graphql` 模块给前端聚合查询；分页直接复用

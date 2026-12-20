@@ -2,8 +2,8 @@ package com.canvis.service.core.service.dbcImport;
 
 import com.canvis.service.core.dao.dbcImport.DbcImportDaoImpl;
 import com.canvis.service.core.dto.dbcImport.DbcImportResponse;
-import com.canvis.service.core.entity.dbcImport.DbcImport;
-import com.canvis.service.core.entity.dbcRule.DbcRule;
+import com.canvis.service.core.entity.dbcImport.DbcImportEntity;
+import com.canvis.service.core.entity.dbcRule.DbcRuleEntity;
 import com.canvis.service.core.service.dbcRule.DbcRuleSyncService;
 import com.canvis.service.core.service.dbcRule.DbcRuleValidator;
 import com.canvis.lib.utility.dto.dbc.DbcMessage;
@@ -73,9 +73,9 @@ public class DbcImportService {
     }
     String hash = DigestUtils.sha256Hex(bytes);
 
-    Optional<DbcImport> existing = importDao.findByBrandAndFileHash(brand, hash);
+    Optional<DbcImportEntity> existing = importDao.findByBrandAndFileHash(brand, hash);
     if (existing.isPresent()) {
-      DbcImport imported = existing.get();
+      DbcImportEntity imported = existing.get();
       return response(imported, 0, true, 0, 0, 0, 0, 0, 0);
     }
 
@@ -87,7 +87,7 @@ public class DbcImportService {
       }
     }
 
-    DbcImport imported = new DbcImport();
+    DbcImportEntity imported = new DbcImportEntity();
     imported.setCommonProperties();
     imported.setBrand(brand);
     imported.setFileName(fileName);
@@ -104,7 +104,7 @@ public class DbcImportService {
     int preservedManual = 0;
     int overwrittenManual = 0;
     for (DbcMessage message : messages) {
-      List<DbcRule> rules = toRules(brand, message, imported.getUuid());
+      List<DbcRuleEntity> rules = toRules(brand, message, imported.getUuid());
       DbcRuleSyncService.SyncResult result =
           ruleSyncService.syncModule(brand, message.canId(), rules, overwriteManual);
       ruleCount += rules.size();
@@ -121,7 +121,7 @@ public class DbcImportService {
         preservedManual, overwrittenManual);
   }
 
-  private DbcImportResponse response(DbcImport imported, int messageCount, boolean duplicate,
+  private DbcImportResponse response(DbcImportEntity imported, int messageCount, boolean duplicate,
                                      int added, int updated, int deleted, int skippedManual,
                                      int preservedManual, int overwrittenManual) {
     return DbcImportResponse.of()
@@ -142,10 +142,10 @@ public class DbcImportService {
         .build();
   }
 
-  private List<DbcRule> toRules(String brand, DbcMessage message, String importUuid) {
-    List<DbcRule> rules = new ArrayList<>(message.signals().size());
+  private List<DbcRuleEntity> toRules(String brand, DbcMessage message, String importUuid) {
+    List<DbcRuleEntity> rules = new ArrayList<>(message.signals().size());
     for (DbcSignal signal : message.signals()) {
-      DbcRule rule = new DbcRule();
+      DbcRuleEntity rule = new DbcRuleEntity();
       rule.setCommonProperties();
       rule.setBrand(brand);
       rule.setImportUuid(importUuid);

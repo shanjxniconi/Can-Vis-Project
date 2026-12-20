@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.canvis.service.core.dto.dbcRule.DbcRuleDto;
 import com.canvis.service.core.dto.dbcRule.DbcRuleRequest;
-import com.canvis.service.core.entity.dbcRule.DbcRule;
+import com.canvis.service.core.entity.dbcRule.DbcRuleEntity;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +28,7 @@ class DbcRuleConverterTest {
         .offsetValue(new BigDecimal("-1"))
         .ruleFormula("0.5x-1")
         .build();
-    DbcRule rule = new DbcRule();
+    DbcRuleEntity rule = new DbcRuleEntity();
     rule.setCommonProperties();
     DbcRuleConverter.apply(rule, request);
 
@@ -50,7 +50,7 @@ class DbcRuleConverterTest {
         .ruleFormula("1")
         .valJson(valJson)
         .build();
-    DbcRule rule = new DbcRule();
+    DbcRuleEntity rule = new DbcRuleEntity();
     rule.setCommonProperties();
     DbcRuleConverter.apply(rule, request);
     assertEquals(valJson, rule.getValTxt());
@@ -59,7 +59,7 @@ class DbcRuleConverterTest {
 
   @Test
   void stripsStorageScaleFromDecimalColumns() {
-    DbcRule rule = new DbcRule();
+    DbcRuleEntity rule = new DbcRuleEntity();
     rule.setCommonProperties();
     rule.setBrand("Geely");
     rule.setMsgName("HS_ABS");

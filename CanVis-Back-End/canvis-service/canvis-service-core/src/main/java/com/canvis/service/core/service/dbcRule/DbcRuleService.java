@@ -7,7 +7,7 @@ import com.canvis.service.core.dao.dbcRule.DbcRuleDaoImpl;
 import com.canvis.service.core.dto.dbcRule.DbcRuleDto;
 import com.canvis.service.core.dto.dbcRule.DbcRuleQuery;
 import com.canvis.service.core.dto.dbcRule.DbcRuleRequest;
-import com.canvis.service.core.entity.dbcRule.DbcRule;
+import com.canvis.service.core.entity.dbcRule.DbcRuleEntity;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -45,7 +45,7 @@ public class DbcRuleService {
     Object[] raw = page.data() == null ? new Object[0] : page.data();
     DbcRuleDto[] data = new DbcRuleDto[raw.length];
     for (int i = 0; i < raw.length; i++) {
-      data[i] = DbcRuleConverter.toDto((DbcRule) raw[i]);
+      data[i] = DbcRuleConverter.toDto((DbcRuleEntity) raw[i]);
     }
     return new PageInfo<>(data, page.pageSize(), page.pageNum(), page.totalCount(),
         page.hasPreviousPage(), page.hasNextPage(), page.oriQuery());
@@ -58,7 +58,7 @@ public class DbcRuleService {
     if (ruleDao.exists(brand, request.canId(), request.ruleName())) {
       throw new IllegalArgumentException("rule already exists for brand/canId/ruleName");
     }
-    DbcRule rule = new DbcRule();
+    DbcRuleEntity rule = new DbcRuleEntity();
     rule.setCommonProperties();
     DbcRuleConverter.apply(rule, normalized(request, brand));
     rule.setBrand(brand);
@@ -81,7 +81,7 @@ public class DbcRuleService {
     if (StringUtils.hasText(request.uuid()) && !uuid.equals(request.uuid())) {
       throw new IllegalArgumentException("uuid in path and body must match");
     }
-    DbcRule rule = ruleDao.findByUuid(uuid);
+    DbcRuleEntity rule = ruleDao.findByUuid(uuid);
     if (StringUtils.hasText(request.brand()) && !request.brand().trim().equals(rule.getBrand())) {
       throw new IllegalArgumentException("brand cannot be changed");
     }
@@ -96,7 +96,7 @@ public class DbcRuleService {
   }
 
   /** Absent (null) or blank fields mean "keep the stored value". */
-  private static DbcRuleRequest merge(DbcRule rule, DbcRuleRequest in) {
+  private static DbcRuleRequest merge(DbcRuleEntity rule, DbcRuleRequest in) {
     return DbcRuleRequest.of()
         .brand(rule.getBrand())
         .msgName(text(in.msgName(), rule.getMsgName()))

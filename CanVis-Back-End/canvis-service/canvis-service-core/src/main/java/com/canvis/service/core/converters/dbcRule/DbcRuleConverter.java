@@ -3,7 +3,7 @@ package com.canvis.service.core.converters.dbcRule;
 import java.math.BigDecimal;
 import com.canvis.service.core.dto.dbcRule.DbcRuleDto;
 import com.canvis.service.core.dto.dbcRule.DbcRuleRequest;
-import com.canvis.service.core.entity.dbcRule.DbcRule;
+import com.canvis.service.core.entity.dbcRule.DbcRuleEntity;
 
 /** Entity <-> DTO mapping for CV_DBC_RULE. */
 public final class DbcRuleConverter {
@@ -27,7 +27,7 @@ public final class DbcRuleConverter {
     return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
   }
 
-  public static DbcRuleDto toDto(DbcRule rule) {
+  public static DbcRuleDto toDto(DbcRuleEntity rule) {
     if (rule == null) {
       return null;
     }
@@ -58,7 +58,7 @@ public final class DbcRuleConverter {
         .build();
   }
 
-  public static void apply(DbcRule rule, DbcRuleRequest request) {
+  public static void apply(DbcRuleEntity rule, DbcRuleRequest request) {
     rule.setBrand(request.brand());
     rule.setMsgName(request.msgName());
     rule.setTransmitterName(request.transmitterName());

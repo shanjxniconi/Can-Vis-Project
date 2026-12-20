@@ -231,6 +231,134 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /dbc/extraFormula/add:
+    post:
+      summary: Create the extra formula for a DBC rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtraFormulaRequest'
+      responses:
+        '200':
+          description: Created extra formula
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtraFormula'
+        '400':
+          description: Validation error, duplicate formula for the rule, or rule not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /dbc/getExtraFormulaByRuleUuid/{ruleUuid}:
+    get:
+      summary: Get the extra formula by DBC rule uuid
+      parameters:
+        - name: ruleUuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Extra formula
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtraFormula'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /dbc/extraFormula/get/{uuid}:
+    get:
+      summary: Get the extra formula by its uuid
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Extra formula
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtraFormula'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /dbc/extraFormula/update/{uuid}:
+    put:
+      summary: Partially update the extra formula
+      description: |
+        Only formula, formulaType, counterBits and description can be changed.
+        Missing or blank values keep the stored value. ruleUuid is immutable.
+        NORMAL formulas must contain only the variable x and must contain x.
+        COUNTER formulas may use x, c and span (at least one).
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtraFormulaRequest'
+      responses:
+        '200':
+          description: Updated extra formula
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtraFormula'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /dbc/extraFormula/delete/{uuid}:
+    delete:
+      summary: Delete the extra formula by uuid
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted (HTTP 204 carries no response body)
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   schemas:
     HealthCheck:
@@ -410,6 +538,59 @@ components:
           type: string
           nullable: true
           description: JSON array of {"value","text"} label objects; omit/blank on update keeps the stored value
+
+    ExtraFormulaRequest:
+      type: object
+      properties:
+        ruleUuid:
+          type: string
+          description: Required on create; immutable on update
+        formulaType:
+          type: string
+          enum: [NORMAL, COUNTER]
+          default: NORMAL
+        counterBits:
+          type: integer
+          minimum: 1
+          maximum: 64
+          nullable: true
+          description: COUNTER only; null uses the linked DBC rule bitLength
+        formula:
+          type: string
+          maxLength: 1024
+          description: |
+            NORMAL must contain only variable x (and must contain x);
+            COUNTER may use x, c, span (at least one)
+        description:
+          type: string
+          maxLength: 500
+
+    ExtraFormula:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        uuid:
+          type: string
+        ruleUuid:
+          type: string
+        formulaType:
+          type: string
+          enum: [NORMAL, COUNTER]
+        counterBits:
+          type: integer
+          nullable: true
+        formula:
+          type: string
+        description:
+          type: string
+        created:
+          type: string
+          format: date-time
+        updated:
+          type: string
+          format: date-time
 
     ErrorResponse:
       type: object

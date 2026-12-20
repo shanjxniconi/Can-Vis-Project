@@ -10,7 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.canvis.service.core.dao.dbcRule.DbcRuleDaoImpl;
-import com.canvis.service.core.entity.dbcRule.DbcRule;
+import com.canvis.service.core.entity.dbcRule.DbcRuleEntity;
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
@@ -31,8 +31,8 @@ class DbcRuleSyncServiceTest {
 
   @Test
   void insertsNewRules() {
-    DbcRule a = rule("A", null);
-    DbcRule b = rule("B", null);
+    DbcRuleEntity a = rule("A", null);
+    DbcRuleEntity b = rule("B", null);
     when(ruleDao.findByModule("Mazda", 120)).thenReturn(List.of());
 
     DbcRuleSyncService.SyncResult result =
@@ -47,7 +47,7 @@ class DbcRuleSyncServiceTest {
   @Test
   void updatesImportedRuleInPlaceAndPreservesIdentity() {
     Date created = new Date(1000L);
-    DbcRule existing = rule("A", "old-import");
+    DbcRuleEntity existing = rule("A", "old-import");
     existing.setId(1001L);
     existing.setUuid("uuid-A");
     existing.setCreated(created);
@@ -55,7 +55,7 @@ class DbcRuleSyncServiceTest {
     existing.setMsgName("OLD_MSG");
     existing.setStartBit(1);
 
-    DbcRule incoming = rule("A", "new-import");
+    DbcRuleEntity incoming = rule("A", "new-import");
     incoming.setMsgName("NEW_MSG");
     incoming.setStartBit(5);
     incoming.setRuleUnit("km/h");
@@ -81,12 +81,12 @@ class DbcRuleSyncServiceTest {
 
   @Test
   void protectsManualRulesAndDeletesOnlyStaleImportedRules() {
-    DbcRule manualConflict = rule("C", null);
-    DbcRule manualStale = rule("D", null);
-    DbcRule importedStale = rule("B", "old-import");
+    DbcRuleEntity manualConflict = rule("C", null);
+    DbcRuleEntity manualStale = rule("D", null);
+    DbcRuleEntity importedStale = rule("B", "old-import");
     importedStale.setUuid("uuid-B");
-    DbcRule incomingC = rule("C", "new-import");
-    DbcRule incomingE = rule("E", "new-import");
+    DbcRuleEntity incomingC = rule("C", "new-import");
+    DbcRuleEntity incomingE = rule("E", "new-import");
     when(ruleDao.findByModule("Mazda", 120))
         .thenReturn(List.of(manualConflict, manualStale, importedStale));
     when(ruleDao.deleteBatch(List.of("uuid-B"))).thenReturn(1);
@@ -102,11 +102,11 @@ class DbcRuleSyncServiceTest {
 
   @Test
   void overwritesManualConflictOnlyWhenExplicitlyRequested() {
-    DbcRule manualConflict = rule("C", null);
+    DbcRuleEntity manualConflict = rule("C", null);
     manualConflict.setId(1001L);
     manualConflict.setUuid("uuid-C");
-    DbcRule manualStale = rule("D", null);
-    DbcRule incomingC = rule("C", "new-import");
+    DbcRuleEntity manualStale = rule("D", null);
+    DbcRuleEntity incomingC = rule("C", "new-import");
     incomingC.setStartBit(7);
     when(ruleDao.findByModule("Mazda", 120))
         .thenReturn(List.of(manualConflict, manualStale));
@@ -124,14 +124,14 @@ class DbcRuleSyncServiceTest {
 
   @Test
   void rejectsDuplicateRuleNamesInOneModule() {
-    DbcRule a1 = rule("A", "new-import");
-    DbcRule a2 = rule("A", "new-import");
+    DbcRuleEntity a1 = rule("A", "new-import");
+    DbcRuleEntity a2 = rule("A", "new-import");
     assertThrows(IllegalArgumentException.class,
         () -> syncService.syncModule("Mazda", 120, List.of(a1, a2), false));
   }
 
-  private static DbcRule rule(String ruleName, String importUuid) {
-    DbcRule rule = new DbcRule();
+  private static DbcRuleEntity rule(String ruleName, String importUuid) {
+    DbcRuleEntity rule = new DbcRuleEntity();
     rule.setBrand("Mazda");
     rule.setMsgName("HS_ABS");
     rule.setTransmitterName("HS_ABS");

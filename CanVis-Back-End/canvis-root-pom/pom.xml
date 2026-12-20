@@ -31,7 +31,7 @@
     <mockito.version>4.5.1</mockito.version>
     <byte-buddy.version>1.14.13</byte-buddy.version>
 
-    <jacoco.version>0.8.7</jacoco.version>
+    <jacoco.version>0.8.12</jacoco.version>
     <git-commit-id.version>2.1.12</git-commit-id.version>
 
     <!-- schema deployments; overridden from canvis-db/build/ant/db-local.properties -->

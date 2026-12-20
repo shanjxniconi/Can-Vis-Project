@@ -58,12 +58,10 @@ public final class JsonUtil {
   }
 
   public static <T> T parse(String json, Class<T> clazz) {
-
     try {
       return map().readValue(json, clazz);
     } catch (Exception e) {
-      logger.error("Failed to parse json object, [{}]", json, e);
-      throw new IllegalStateException("Failed to render object to json", e);
+      throw new IllegalStateException("Failed to parse json object", e);
     }
   }
 
@@ -71,7 +69,6 @@ public final class JsonUtil {
     try {
       return map().readValue(json, listType);
     } catch (Exception e) {
-      logger.error("Failed to parse json list, [{}]", json, e);
       throw new IllegalStateException("Failed to parse json list", e);
     }
   }
@@ -80,7 +77,6 @@ public final class JsonUtil {
     try {
       return map().convertValue(obj, new TypeReference<>() {});
     } catch (Exception e) {
-      logger.error("Failed to parse obj to map, [{}]", obj, e);
       throw new IllegalStateException("Failed to parse json to map", e);
     }
   }

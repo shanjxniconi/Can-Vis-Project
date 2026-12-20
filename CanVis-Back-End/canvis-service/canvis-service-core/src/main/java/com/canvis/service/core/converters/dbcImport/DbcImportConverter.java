@@ -1,7 +1,7 @@
 package com.canvis.service.core.converters.dbcImport;
 
 import com.canvis.service.core.dto.dbcImport.DbcImportDto;
-import com.canvis.service.core.entity.dbcImport.DbcImport;
+import com.canvis.service.core.entity.dbcImport.DbcImportEntity;
 
 /** Entity -> DTO mapping for CV_DBC_IMPORT. */
 public final class DbcImportConverter {
@@ -9,7 +9,7 @@ public final class DbcImportConverter {
   private DbcImportConverter() {
   }
 
-  public static DbcImportDto toDto(DbcImport dbcImport) {
+  public static DbcImportDto toDto(DbcImportEntity dbcImport) {
     if (dbcImport == null) {
       return null;
     }
